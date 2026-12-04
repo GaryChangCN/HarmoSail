@@ -27,10 +27,12 @@ int main(int argc, char **argv) {
     if (ioctl(venus, DRM_IOCTL_VIRTGPU_RESOURCE_CREATE_BLOB, &blob)) { perror("create Venus blob"); return 1; }
 
     // The declared texture exceeds HarmoSail's single-resource limit. The guest
-    // backing request stays at one page. The UI checks the asynchronous host reply.
+    // backing request stays at one page. 8192 * 4096 RGBA8 texels require
+    // 128 MiB, exceeding the 64 MiB per-resource limit at four bytes per texel.
+    // The UI checks the asynchronous host reply.
     struct drm_virtgpu_resource_create oversized = {
         .target=2, .format=VIRGL_FORMAT_R8G8B8A8_UNORM, .bind=2,
-        .width=4096, .height=2048, .depth=1, .array_size=1, .size=4096, .stride=4096*4
+        .width=8192, .height=4096, .depth=1, .array_size=1, .size=4096, .stride=8192*4
     };
     (void)ioctl(virgl, DRM_IOCTL_VIRTGPU_RESOURCE_CREATE, &oversized);
     puts("resources-held");

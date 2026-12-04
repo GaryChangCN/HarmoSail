@@ -56,19 +56,20 @@ static void verifyResourceAccounting(const char* payload) {
     uml::send("/tmp/budget /tmp/budget-release >/tmp/budget-log 2>&1 & child=$!; "
               "for i in 1 2 3 4 5; do grep -qx resources-held /tmp/budget-log && break; sleep 1; done; cat /tmp/budget-log\n");
     expectOutput("\nresources-held\r\n");
-    const auto waitForCharge = [&](uint64_t delta) {
+    const auto waitForCharge = [&](uint64_t textureBytes, uint64_t blobBytes) {
         const auto deadline = std::chrono::steady_clock::now() + 10s;
         do {
             const auto sample = uml::statistics().graphicsMemory;
-            if (sample.virglBytes == baseline.virglBytes + delta &&
-                sample.blobBytes == baseline.blobBytes + delta &&
+            if (sample.virglBytes == baseline.virglBytes + textureBytes &&
+                sample.blobBytes == baseline.blobBytes + blobBytes &&
                 sample.legacyBytes == baseline.legacyBytes && sample.refusals == baseline.refusals + 1)
                 return sample;
             std::this_thread::sleep_for(10ms);
         } while (std::chrono::steady_clock::now() < deadline);
         throw std::runtime_error("Guest allocations or refusal count did not match device accounting");
     };
-    const auto held = waitForCharge(1U << 20);
+    // RGBA8 is four bytes per texel; Venus is charged by its blob size.
+    const auto held = waitForCharge(256U * 256U * 4U, 1U << 20);
     const auto owners = uml::statistics().virglHolders;
     uint32_t pid = 0;
     for (uint32_t i = 0; i < owners.count; ++i) {
@@ -80,11 +81,11 @@ static void verifyResourceAccounting(const char* payload) {
     expectOutput("\nowner-matched\r\n");
     uml::send("touch /tmp/budget-release; wait $child && cat /tmp/budget-log\n");
     expectOutput("\nresources-released\r\n");
-    waitForCharge(0);
+    waitForCharge(0, 0);
     const auto released = uml::statistics().virglHolders;
     for (uint32_t i = 0; i < released.count; ++i)
         if (released.rows[i].pid == pid) throw std::runtime_error("Stale Virgl owner after close");
-    std::printf("Virgl and Venus each charged and returned 1 MiB; refusals %llu -> %llu\n",
+    std::printf("Virgl charged and returned 256 KiB; Venus charged and returned 1 MiB; refusals %llu -> %llu\n",
                 static_cast<unsigned long long>(baseline.refusals), static_cast<unsigned long long>(held.refusals));
 }
 
@@ -106,14 +107,14 @@ int main(int argc, char** argv) {
 
         const auto figures = uml::statistics();
         const auto& gpu = figures.graphicsMemory;
-        if (gpu.legacyBudget != (64U << 20) || gpu.legacyBytes > gpu.legacyBudget ||
-            gpu.virglBytes > gpu.virglBudget || gpu.blobBytes > gpu.blobBudget ||
-            (!gpu.virglBudget && gpu.legacyBytes < 640 * 480 * 4))
-            throw std::runtime_error("Inconsistent graphics memory figures for a booted Linux framebuffer");
         std::printf("Virtio GPU bytes legacy %llu/%llu, Virgl %llu/%llu, Venus %llu/%llu\n",
                     static_cast<unsigned long long>(gpu.legacyBytes), static_cast<unsigned long long>(gpu.legacyBudget),
                     static_cast<unsigned long long>(gpu.virglBytes), static_cast<unsigned long long>(gpu.virglBudget),
                     static_cast<unsigned long long>(gpu.blobBytes), static_cast<unsigned long long>(gpu.blobBudget));
+        if (gpu.legacyBudget != (128U << 20) || gpu.legacyBytes > gpu.legacyBudget ||
+            gpu.virglBytes > gpu.virglBudget || gpu.blobBytes > gpu.blobBudget ||
+            (!gpu.virglBudget && gpu.legacyBytes < 640 * 480 * 4))
+            throw std::runtime_error("Inconsistent graphics memory figures for a booted Linux framebuffer");
         installProbe(argv[2], "fb-scanout");
         const auto before = uml::statistics().scanoutUpdates;
         uml::send("/tmp/fb-scanout && echo screen-released\n");
