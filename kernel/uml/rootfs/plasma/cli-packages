@@ -1,0 +1,11 @@
+curl
+git
+openssh-client
+jq
+nano
+less
+iproute2
+iputils-ping
+unzip
+bash-completion
+ca-certificates
