@@ -8,12 +8,14 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 
 runner, library, image, destination = map(Path, sys.argv[1:])
 destination.mkdir(parents=True, exist_ok=True)
-disk = destination / ('harmosail-vm-kernarium' + image.suffix)
+data = Path(tempfile.mkdtemp(prefix='harmosail-kernarium-'))
+disk = data / ('harmosail-vm-kernarium' + image.suffix)
 subprocess.run(['cp', '--reflink=auto', image, disk], check=True)
-env = dict(os.environ, HARMOSAIL_DATA_DIR=str(destination.resolve()),
+env = dict(os.environ, HARMOSAIL_DATA_DIR=str(data.resolve()),
            HARMOSAIL_TEST_STARTER=disk.name, HARMOSAIL_TEST_MAX_RAM='1',
            HARMOSAIL_TEST_BOOT_OPTION='two-cpus')
 log = bytearray()
@@ -46,4 +48,6 @@ with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
     finally:
         guest.kill()
         (destination/'serial.log').write_bytes(log)
+        guest.wait()
+        shutil.rmtree(data)
 print('Complete Kernarium booted Debian with two CPUs and ran the installed CLIs.')

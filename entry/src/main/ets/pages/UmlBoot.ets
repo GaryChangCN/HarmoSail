@@ -1393,13 +1393,24 @@ struct UmlBoot {
         this.resourceControls()
       }
       if (this.restartedInBackground) {
-        Row({ space: 8 }) {
-          Text('上次 Linux 会话在后台中断，已从这块启动盘重新启动。')
-            .id('uml-restart-notice').fontSize(14).fontColor(this.palette.foreground).layoutWeight(1)
-          Button('知道了').id('uml-restart-dismiss').fontSize(13).onClick(() => {
-            this.restartedInBackground = false;
-          })
-        }.width('100%')
+        Column() {
+          Row({ space: 6 }) {
+            Text('↻').fontSize(20).fontColor(this.palette.accent).width(32)
+              .textAlign(TextAlign.Center).accessibilityLevel('no')
+            Column({ space: 2 }) {
+              Text('Linux 已重新启动').fontSize(13).fontWeight(FontWeight.Medium)
+                .fontColor(this.palette.foreground).lineHeight(20).textAlign(TextAlign.Center).width('100%')
+              Text('上次后台会话已结束，已重新载入启动盘。')
+                .id('uml-restart-notice').fontSize(12).lineHeight(18).fontColor(this.palette.secondary)
+                .textAlign(TextAlign.Center).width('100%')
+            }.layoutWeight(1).justifyContent(FlexAlign.Center)
+            Button('×', { type: ButtonType.Normal }).id('uml-restart-dismiss')
+              .width(32).height(36).padding(0).borderRadius(8).fontSize(22)
+              .backgroundColor(Color.Transparent).fontColor(this.palette.muted)
+              .accessibilityText('关闭会话提示').onClick(() => { this.restartedInBackground = false; })
+          }.width('100%').alignItems(VerticalAlign.Center).padding({ left: 8, right: 8, top: 8, bottom: 8 })
+            .backgroundColor(this.palette.surface).borderRadius(12).border({ width: 1, color: this.palette.border })
+        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
       }
       if (!this.mobileDesktop) { this.statistics() }
       if (this.spaceNotice.length > 0) {
