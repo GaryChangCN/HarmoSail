@@ -33,12 +33,10 @@ jobs:
     runs-on: ubuntu-24.04-arm
     strategy:
       matrix:
-        engine: [baseline]
+        engine: [default, baseline]
     env:
       RECIPIENT: ${{ vars.HARMOSAIL_BUILD_RECIPIENT }}
-      HARMOSAIL_CONDITIONAL_FALLTHROUGH: ${{ matrix.engine == 'conditional-fallthrough' && '1' || '0' }}
       HARMOSAIL_DECODER_EXPERIMENT: ${{ matrix.engine }}
-      HARMOSAIL_INLINE_PAIRS: ${{ matrix.engine == 'inline-pairs' && '1' || '0' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -65,16 +63,6 @@ jobs:
           cc -O2 -pthread -Ikernel/uml/full/port tests/uml/full/code-stamp.c kernel/uml/full/port/code_stamp.c -o "$RUNNER_TEMP/check-stamps"
           "$RUNNER_TEMP/check-stamps"
       - run: |
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == aot-quantum ]]; then export HARMOSAIL_WIDE_AOT=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == warm-unsealed ]]; then export HARMOSAIL_WARM_UNSEALED=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == early-blocks ]]; then export HARMOSAIL_EARLY_BLOCKS=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == resolve-targets ]]; then export HARMOSAIL_RESOLVE_TARGETS=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == resume-loops ]]; then export HARMOSAIL_RESUME_BUDGET_LOOP=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == retry-after-step ]]; then export HARMOSAIL_RETRY_AFTER_STEP=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == loop-quantum ]]; then export HARMOSAIL_RESUME_BUDGET_LOOP=1 HARMOSAIL_WIDE_AOT=self-loop; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == aot-reprobe-128 ]]; then export HARMOSAIL_REPROBE_128=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == short-step-backoff ]]; then export HARMOSAIL_SHORT_STEP_BACKOFF=1; fi
-          if [[ "$HARMOSAIL_DECODER_EXPERIMENT" == page-hints ]]; then export HARMOSAIL_SIGNED_PAGE_HINTS=1; fi
           bash scripts/ci-aot-mixed.sh >"$RUNNER_TEMP/private/differential.log" 2>&1
 
       - name: Encrypt detailed correctness records
