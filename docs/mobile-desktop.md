@@ -76,11 +76,13 @@ graphical runtime validation. The cloud fixture boots the production UML kernel
 with a clean Debian disk and Virgl device (the runner renders on host software
 Mesa), checks on-demand startup, captures real scanout content,
 sends HID keyboard input and opens the forwarded Harness page in a host browser.
-Run `mobile-desktop.yml` with a sealed SDK artifact and its SHA-256, the matching
-`HARMOSAIL_BENCH_SDK_KEY` Actions secret, and your public delivery certificate.
-`mobile_check` selects independent graphics and Harness jobs. Evidence is encrypted
-to that certificate, retained for one day, and never printed as public measurements.
-The recipient private key stays on the signing machine.
+Use `arm64-uml.yml` for a complete clean build and `linux-desktop-client.yml`
+for the standalone Debian ARM64 client. The integration fixture remains in
+`scripts/ci-mobile-desktop.sh` for development against an extracted matching SDK.
+See the [build guide](build.md) for encrypted delivery and the
+[verification procedures](verification.md) for end-to-end device checks.
+Keep detailed runtime evidence local; the recipient private key stays on the
+signing machine.
 
 These checks do not replace HarmonyOS touch, IME or fold-transition tests. Earlier
 Plasma screenshots and measurements do not validate the replacement desktop.
