@@ -24,7 +24,11 @@ with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
     poll.register(guest.stdout, selectors.EVENT_READ)
     def until(pattern, start=0):
         deadline = time.monotonic() + 300
-        while not re.search(pattern, bytes(log[start:]).replace(b'\r', b''), re.M):
+        def console_text():
+            # Interactive bash emits bracketed-paste escapes before command output.
+            text = bytes(log[start:]).replace(b'\r', b'')
+            return re.sub(rb'\x1b\[[0-?]*[ -/]*[@-~]', b'', text)
+        while not re.search(pattern, console_text(), re.M):
             if time.monotonic() > deadline or guest.poll() is not None:
                 raise RuntimeError('Complete Debian checkpoint failed: ' + str(pattern))
             if poll.select(.2):
