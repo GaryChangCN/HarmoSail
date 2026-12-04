@@ -142,6 +142,12 @@ if [[ $HARMOSAIL_DUAL_CPU == 1 ]]; then
     HARMOSAIL_DATA_DIR="$out/smp-data" HARMOSAIL_AFFINITY="$out/affinity" \
         python3 "$root/tests/uml/full/shell.py" "$out/run-full" "$out/libharmosail_linux.so" "$dest/smp-console.txt"
 fi
+# The product runtime accepts only the complete engine. Run its lifecycle and
+# graphics accounting checks against that same backend, not the legacy harness.
+python3 "$root/scripts/compile-complete-kernarium.py" "$root/upstream" "$out/kernarium-linux" --linux-runner
+HARMOSAIL_COMPLETE_BACKEND="$out/kernarium-linux" \
+    python3 "$root/scripts/link-uml-target.py" "$sdk" "$out/pure/libharmosail_linux.so"
+python3 "$root/scripts/check-kernarium-link.py" "$out/pure/libharmosail_linux.so"
 c++ -std=c++17 -pthread -I"$root/native/runtime" "$root/native/runtime/uml_terminal.cpp" \
     "$root/tests/uml/full/session-statistics.cpp" -ldl -o "$out/session-statistics"
 (
@@ -158,11 +164,11 @@ c++ -std=c++17 -pthread -I"$root/native/runtime" "$root/native/runtime/uml_termi
         gzip -cn "$out/graphics-memory-static" | base64 -w 1024 >"$out/graphics-memory.b64"
         probe=("$out/graphics-memory.b64")
     fi
-    LD_LIBRARY_PATH="$out${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$out/session-statistics" "$disks" "$out/fb-scanout.b64" "${probe[@]}" | tee "$dest/session-statistics.txt"
+    LD_LIBRARY_PATH="$out/pure${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$out/session-statistics" "$disks" "$out/fb-scanout.b64" "${probe[@]}" | tee "$dest/session-statistics.txt"
     if [[ $HARMOSAIL_DUAL_CPU == 1 ]]; then
         # Reopen the previous disk with fresh carriers and device threads. A
         # cold framebuffer update must succeed before adding the second load.
-        LD_LIBRARY_PATH="$out${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$out/session-statistics" "$disks" "$out/fb-scanout.b64" | tee "$dest/smp-scanout-reopen.txt"
+        LD_LIBRARY_PATH="$out/pure${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$out/session-statistics" "$disks" "$out/fb-scanout.b64" | tee "$dest/smp-scanout-reopen.txt"
     fi
 )
 mkdir -p "$out/shell-data"
