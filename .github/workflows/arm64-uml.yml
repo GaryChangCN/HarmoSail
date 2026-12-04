@@ -25,7 +25,6 @@ jobs:
       HARMOSAIL_DUAL_CPU: '1'
       EGL_PLATFORM: surfaceless
       LIBGL_ALWAYS_SOFTWARE: '1'
-      HARMOSAIL_VIRGL_PREFIX: ${{ runner.temp }}/renderer/venus/linux
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -68,6 +67,8 @@ jobs:
       - name: Build Virgl renderer
         run: python3 scripts/build-virgl.py "$RUNNER_TEMP/renderer" --venus-kernarium upstream >"$RUNNER_TEMP/private/renderer.log" 2>&1
       - name: Build ARM64 UML and run guest regressions
+        env:
+          HARMOSAIL_VIRGL_PREFIX: ${{ runner.temp }}/renderer/venus/linux
         run: |
           scripts/build-uml-core.sh upstream linux "$RUNNER_TEMP/uml" >"$RUNNER_TEMP/private/kernel.log" 2>&1
           "$RUNNER_TEMP/uml/test-boot" >"$RUNNER_TEMP/private/boot.log" 2>&1
