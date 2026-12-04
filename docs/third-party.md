@@ -12,6 +12,8 @@
 | 网络后端依赖 | [GLib 2.80.5](https://download.gnome.org/sources/glib/2.80/)、[PCRE2 10.44](https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.44)、[libffi 3.4.6](https://github.com/libffi/libffi/releases/tag/v3.4.6)、[proxy-libintl 0.4](https://github.com/frida/proxy-libintl/tree/c03e1a74b17fa7ec467e110130775409e4828a4c)。鸿蒙目标构建和校验值见 `scripts/build-ohos-glib.sh`。 |
 | ARM64 发行版根盘 | Alpine 3.24.2 aarch64 官方 minirootfs，源归档 SHA-256 为 `9bf70a7f18ea44094cbb5f70c58f9af129c8214745743db0e68e5502cc2ce773`，对应 Kernarium starter 的固定输入。包清单在 Actions 的 `full/alpine-packages.txt`，发行版内附公钥和证书库。下载源见 [Alpine aarch64 归档](https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/)。 |
 | ext4 离线扩容 | 从 e2fsprogs 1.47.3 源码编译静态 ARM64 `dumpe2fs`、`e2fsck` 和 `resize2fs`，归档 SHA-256 为 `857e6ef800feaa2bb4578fbc810214be5d3c88b072ea53c5384733a965737329`。来宾内的 `/run/harmosail/e2fsprogs-NOTICE` 收录上游许可说明。[上游源码与校验和](https://www.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.3/) |
+实验开发包另含完整 Kernarium 非 JIT 用户态执行器和静态软件 MMU，仍固定为上表同一提交。`native/kernarium-full/` 适配 POSIX 文件后备内存、线程锁和鸿蒙 C++ 标准库；保留上游执行器及汇编处理函数。该后端单独链接，不依赖 arm64emu-user，AOT 暂不启用。包含混合后端的整个 HAP 仍受下述组合分发限制约束。
+
 ## Debian 桌面根盘
 
 新开发版复用固定 Kernarium 的 Debian 13 根盘构建流程，用 Weston、XWayland、foot、Mousepad、Thunar 替代 Plasma 桌面软件包，并安装 `kernel/uml/rootfs/plasma/cli-packages` 列出的 Debian 软件包。APT 通过发行版签名索引校验下载的软件包。工作流记录根盘 SHA-256 和各包的版本清单；本地打包会校验根盘、清单以及所有必备包。各包的许可证随发行版保存在 `/usr/share/doc/<包名>/copyright`。

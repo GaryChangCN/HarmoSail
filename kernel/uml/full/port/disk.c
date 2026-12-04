@@ -100,6 +100,8 @@ static int check_gpt(int fd)
 
 extern void harmosail_enable_block_reuse(int enabled) __attribute__((weak));
 extern void harmosail_aot_bind_disk(int fd) __attribute__((weak));
+static int aot_enabled = 1;
+void harmosail_set_aot_enabled(int enabled) { aot_enabled = !!enabled; }
 
 /* Opt-in disk migration. Only the selected GPT can be attached and the
  * guest sees a read-only device. The sealed image never contains private data. */
@@ -146,7 +148,7 @@ static int open_starter(const char *image, unsigned root_mib)
 		uint32_t magic;
 		if (pread(starter_fd, &magic, sizeof(magic), 1024) != sizeof(magic) || magic != 0xe0f5e1e2)
 			return -EINVAL;
-		if (harmosail_aot_bind_disk && faccessat(directory, ".harmosail-disable-aot", F_OK, 0) && errno == ENOENT)
+		if (aot_enabled && harmosail_aot_bind_disk && faccessat(directory, ".harmosail-disable-aot", F_OK, 0) && errno == ENOENT)
 			harmosail_aot_bind_disk(starter_fd);
 		int reuse = faccessat(directory, ".harmosail-disable-code-cache", F_OK, 0) && errno == ENOENT;
 		if (harmosail_enable_block_reuse) harmosail_enable_block_reuse(reuse);

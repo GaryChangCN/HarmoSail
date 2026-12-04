@@ -29,7 +29,10 @@ def link(sdk, output, ndk, engine_only=False, reuse_devices=False, mixed_dispatc
     common = [*base, '-fPIC', '-O2', '-ffixed-x18', '-mno-outline-atomics',
               '-ffunction-sections', '-fdata-sections']
     output.parent.mkdir(parents=True, exist_ok=True)
-    blocks = not engine_only and (sdk/'blocks').is_dir()
+    full = os.getenv('HARMOSAIL_COMPLETE_BACKEND')
+    if full and (engine_only or mixed_dispatch):
+        raise ValueError('Full execution backend requires the complete kernel link')
+    blocks = not full and not engine_only and (sdk/'blocks').is_dir()
     use_mix = (blocks or mixed_dispatch) and not (sdk / 'el0/interpreter-only').exists()
     if blocks and not reuse_devices:
         subprocess.run(['bash', Path(__file__).with_name('build-kernarium-blocks.sh'), sdk/'blocks',
@@ -50,6 +53,13 @@ def link(sdk, output, ndk, engine_only=False, reuse_devices=False, mixed_dispatc
             obj = tmp / f'host-{i}.o'
             host_flags = (['-DHARMOSAIL_BENCH_LSE'] if unit['source'].endswith('/carrier.c')
                           and os.getenv('HARMOSAIL_COMPARE_LSE') == '1' else [])
+            if full and unit['source'].endswith('/vm.c'):
+                # Only the guest mappings move to the backend. Native kernel mappings stay here.
+                vm_hooks = ('map_generation', 'unmap_generation', 'flush_generation', 'activate',
+                            'destroy', 'batch_begin', 'batch_end', 'walker_lock', 'walker_unlock',
+                            'invalidate_code', 'invalidate_code_frame', 'discard_if_stale',
+                            'retry_fault', 'sync_from_buffer')
+                host_flags.extend(f'-Ddarwin_uml_vm_{n}=harmosail_legacy_vm_{n}' for n in vm_hooks)
             if unit['source'].endswith('/code_stamp.c'):
                 experiment = os.getenv('HARMOSAIL_DECODER_EXPERIMENT')
                 if experiment in ('frame-census', 'frame-census-ways', 'frame-census-bindings'):
@@ -66,6 +76,12 @@ def link(sdk, output, ndk, engine_only=False, reuse_devices=False, mixed_dispatc
         units = ['core/cpu', 'core/decode', 'core/exec_fpsimd', 'execute']
         if (sdk/'el0/predecode.c').is_file():
             units.append('predecode')
+        if full:
+            units = []
+            obj = tmp / 'full-entry.o'
+            source = Path(__file__).resolve().parents[1] / 'native/kernarium-full/kernel_entry.c'
+            jobs.append([*common, '-c', source, '-o', obj])
+            engine.append(obj)
         for unit in units:
             name = Path(unit).name
             obj = tmp / (name + '.o')
@@ -102,7 +118,7 @@ def link(sdk, output, ndk, engine_only=False, reuse_devices=False, mixed_dispatc
             obj = tmp / 'syscall-census.o'
             jobs.append([*common, '-Isrc/arch/um/os-Harmony', '-c', census, '-o', obj])
             engine.append(obj)
-        if (sdk/'aarch32').is_dir():
+        if not full and (sdk/'aarch32').is_dir():
             sources = [sdk/'aarch32/execute.cpp', *sorted((sdk/'aarch32/cpu/arm64/aarch32').glob('*.cpp'))]
             for source in sources:
                 obj = tmp / ('a32-' + source.stem + '.o')
@@ -115,7 +131,7 @@ def link(sdk, output, ndk, engine_only=False, reuse_devices=False, mixed_dispatc
         with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 2, 8)) as pool:
             list(pool.map(run, jobs))
         ld = ndk / 'llvm/bin/ld.lld' if ndk else 'ld.lld'
-        roots = ['-u', 'harmosail_a32_hwcap'] if (sdk/'aarch32').is_dir() else []
+        roots = ['-u', 'harmosail_a32_hwcap'] if not full and (sdk/'aarch32').is_dir() else []
         if os.getenv('HARMOSAIL_LOAD_FUSION_COUNTS') == '1':
             roots += ['-u', 'harmosail_bench_load_fusion']
         if syscall_census:
@@ -138,11 +154,23 @@ def link(sdk, output, ndk, engine_only=False, reuse_devices=False, mixed_dispatc
                 for label, name in sources))
             run([*base, '-c', seed, '-o', tmp/'disk.o'])
             device_objects = [tmp/'disk.o', '-L'+str(output.parent), '-lharmosail_net', '-Wl,-rpath,$ORIGIN']
+        if full:
+            name = 'libharmosail_kernarium_full.so'
+            shutil.copyfile(Path(full) / name, output.parent / name)
+            device_objects.extend(['-L' + str(output.parent), '-lharmosail_kernarium_full', '-Wl,-rpath,$ORIGIN'])
         if blocks:
             device_objects.extend(['-L'+str(output.parent), '-lharmosail_blocks', '-Wl,-rpath,$ORIGIN'])
         if virtio:
             device_objects.append('-lharmosail_virtio')
-        script = sdk / 'kernel.lds'
+        identity = tmp / 'backend.c'
+        identity.write_text('const char *harmosail_user_backend(void) { return "' +
+                            ('kernarium' if full else 'mixed') + '"; }\n')
+        run([*common, '-c', identity, '-o', tmp/'backend.o'])
+        objects.append(tmp/'backend.o')
+        script = tmp / 'backend.lds'
+        script.write_text((sdk / 'kernel.lds').read_text().replace(
+            'global: harmosail_native_run;',
+            'global: harmosail_native_run; harmosail_user_backend; harmosail_set_aot_enabled;'))
         if os.getenv('HARMOSAIL_LOAD_FUSION_COUNTS') == '1':
             layout = script.read_text()
             anchor = 'global: harmosail_native_run;'
@@ -175,7 +203,7 @@ def link(sdk, output, ndk, engine_only=False, reuse_devices=False, mixed_dispatc
             script.write_text(layout.replace(anchor, anchor + ' harmosail_dump_decoder_profile;'))
         run([*base, '-fuse-ld=lld', '-shared' , '-nostartfiles', f'-Wl,-T,{script}',
              '-Wl,-Bsymbolic,-z,defs,-z,relro,-z,now,-z,noexecstack,--wrap=exit',
-             '-Wl,-soname,' + ('libharmosail_android.so' if output.name == 'libharmosail_android.so' else 'libharmosail_linux.so'), 'kernel.o', *objects, tmp/'el0.o', *device_objects,
+             '-Wl,-soname,' + output.name, 'kernel.o', *objects, tmp/'el0.o', *device_objects,
              *(['-lc++_shared' if ndk else '-lstdc++'] if roots else []),
              *training_objects, '-lm', *([] if ndk else ['-latomic']), '-o', tmp/'linked.so'])
         shutil.copyfile(tmp/'linked.so', output)

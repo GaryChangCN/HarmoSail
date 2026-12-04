@@ -40,6 +40,7 @@ let checkpoint: Promise<string> | undefined = undefined;
 PersistentStorage.persistProp<string>('umlBootDisk', '');
 PersistentStorage.persistProp<number>('umlBootMemory', 0);
 PersistentStorage.persistProp<number>('umlBootCpus', 0);
+PersistentStorage.persistProp<string>('umlUserBackend', 'mixed-aot');
 PersistentStorage.persistProp<number>('umlRootCapacity', 0);
 PersistentStorage.persistProp<boolean>('desktopMouseMode', false);
 
@@ -128,6 +129,8 @@ struct UmlBoot {
   @StorageLink('umlRootCapacity') rootCapacity: number = 0;
   @State memoryLimit: number = 0;
   @StorageLink('umlBootCpus') nextCpus: number = 0;
+  @StorageLink('umlUserBackend') nextBackend: string = 'mixed-aot';
+  @State currentBackend: string = '';
   @State cpuLimit: number = 0;
   @State supportsGrowth: boolean = false;
   @StorageLink('umlBootDisk') nextDisk: string = '';
@@ -334,7 +337,8 @@ struct UmlBoot {
       const memory = this.nextMemory || (this.mobileDesktop && isBundledDesktop(this.nextDisk) ? 1536 : 0);
       this.desktopRequestSent = false;
       guest.terminalStart(context.filesDir, memory, this.rootCapacity, this.nextDisk,
-        BuildProfile.DEBUG && AppStorage.get<boolean>('umlTestStartSpace') === true, this.nextCpus);
+        BuildProfile.DEBUG && AppStorage.get<boolean>('umlTestStartSpace') === true, this.nextCpus, this.nextBackend);
+      this.currentBackend = this.nextBackend;
       this.bootDisk = this.nextDisk;
       this.linuxSession = !this.nextDisk.endsWith('.android');
       this.active = true;
@@ -1092,6 +1096,17 @@ struct UmlBoot {
       this.sectionTitle('手机浏览器访问')
       this.menuText('服务监听 0.0.0.0 或 10.0.2.15；手机浏览器访问 http://127.0.0.1:8080，当前预设仅转发 TCP 8080。仅监听来宾 127.0.0.1 的服务不能直接从手机访问。')
     } else if (this.settingsPage === 'performance') {
+      if (BuildProfile.DEBUG) {
+        this.sectionTitle('用户态执行后端 · 实验')
+        ForEach(['mixed-aot', 'mixed', 'kernarium'], (value: string) => {
+          Button(value === 'mixed-aot' ? '混合 · AOT 开启（默认）' :
+            (value === 'mixed' ? '混合 · AOT 关闭' : '纯 Kernarium · AOT 关闭'))
+            .id('resource-backend-' + value).sessionKey(this.palette).width('100%')
+            .backgroundColor(this.nextBackend === value ? this.palette.selected : this.palette.raised)
+            .accessibilitySelected(this.nextBackend === value).onClick(() => { this.nextBackend = value; })
+        })
+        this.menuText('当前启动配置 · ' + this.currentBackend + '\n保存工作后退出并重新打开应用生效，用户磁盘保留。')
+      }
       this.sectionTitle('CPU')
       Row({ space: 6 }) {
         ForEach([0, 1, 2], (value: number) => {

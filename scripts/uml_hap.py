@@ -109,6 +109,15 @@ def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=Fa
             raise RuntimeError(f'Unverified artifact input {path}')
     subprocess.run([sys.executable, ROOT/'scripts/link-uml-target.py', sdk, LIB,
                     '--ndk', ndk], check=True)
+    full_dir = Path(os.environ['RUNNER_TEMP']) / 'kernarium-ohos'
+    subprocess.run([sys.executable, ROOT/'scripts/compile-complete-kernarium.py',
+                    ROOT/'upstream', full_dir, '--ndk', ndk], check=True)
+    full_lib = LIB.with_name('libharmosail_linux_kernarium.so')
+    subprocess.run([sys.executable, ROOT/'scripts/link-uml-target.py', sdk, full_lib,
+                    '--ndk', ndk, '--reuse-devices'],
+                   env={**os.environ, 'HARMOSAIL_COMPLETE_BACKEND': str(full_dir)}, check=True)
+    subprocess.run([sys.executable, ROOT/'scripts/check-kernarium-link.py', full_lib,
+                    '--tools', ndk/'llvm/bin'], check=True)
     android_lib = LIB.with_name('libharmosail_android.so')
     if android_boot:
         subprocess.run([sys.executable, ROOT/'scripts/link-uml-android.py', sdk,
@@ -177,6 +186,9 @@ def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=Fa
                 raise RuntimeError('Android kernel or stock initramfs mismatch in signed HAP')
         elif android_path in hap.namelist():
             raise RuntimeError('Unexpected Android kernel in Linux-only HAP')
+        for library in (full_lib, LIB.with_name('libharmosail_kernarium_full.so')):
+            if segments(library.read_bytes()) != segments(hap.read('libs/arm64-v8a/' + library.name)):
+                raise RuntimeError('Packaged complete backend differs from verified library')
         packed = hap.read('libs/arm64-v8a/libharmosail_linux.so')
         if (sdk/'blocks').is_dir() and segments(blocks_lib.read_bytes()) != segments(hap.read('libs/arm64-v8a/libharmosail_blocks.so')):
             raise RuntimeError('Packaged Kernarium block engine differs from the linked program')

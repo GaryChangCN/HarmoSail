@@ -48,3 +48,6 @@ entry/src/main/resources/rawfile/desktop/
 *.vhdx
 *.hprof
 *.heapsnapshot
+
+entry/libs/arm64-v8a/libharmosail_linux_kernarium.so
+entry/libs/arm64-v8a/libharmosail_kernarium_full.so
