@@ -2,7 +2,7 @@
 
 **HarmoSail（鸿舟）受 imxieyi 的 [Kernarium](https://github.com/imxieyi/Kernarium) 启发，并使用其部分实现。** 在签名鸿蒙应用里运行真正的 ARM64 User-Mode Linux 内核，提供 Debian、多会话终端和 GPU 绘制的 Linux 桌面。
 
-[English](README.md) · **简体中文** · [官网](https://garychangcn.github.io/HarmoSail/zh/) · [更新记录](CHANGELOG.md)
+[English](README.md) · **简体中文** · [官网](https://harmosail.garychang.cn/zh/) · [更新记录](CHANGELOG.md)
 
 
 打开终端即可使用 Debian 13；需要图形应用时，点击「桌面」再启动 Weston 和 Linux 桌面。两个视图共享文件、进程和网络。全新安装的完整版已包含桌面组件，进入终端不会顺带启动图形环境。
@@ -73,7 +73,7 @@ sudo apt-get update && xargs -a /run/harmosail/cli-packages sudo apt-get install
 
 Linux 桌面通过 Virgl 使用 GPU，采用文字纹理缓存和物理像素显示模式。Node/npm 和 Harness 冷启动仍可能较慢；折叠时，超出屏幕的浮动窗口可能需要手动调整大小或位置，更多应用的兼容性也在持续完善。
 
-[架构说明](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/architecture.md) · [桌面与浏览器使用指南](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/mobile-desktop.md) · [当前路线图](https://garychangcn.github.io/HarmoSail/zh/roadmap.html)
+[架构说明](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/architecture.md) · [桌面与浏览器使用指南](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/mobile-desktop.md) · [当前路线图](https://harmosail.garychang.cn/zh/roadmap.html)
 
 ## 第一次构建
 

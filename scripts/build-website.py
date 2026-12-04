@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(SOURCE))
 from content import FEATURES, ROADMAP, CHANGES
 
-BASE = 'https://garychangcn.github.io/HarmoSail/'
+BASE = 'https://harmosail.garychang.cn/'
 REPO = 'https://github.com/GaryChangCN/HarmoSail'
 SOURCE_BRANCH = REPO + '/blob/main/'
 UPSTREAM = 'https://github.com/imxieyi/Kernarium'

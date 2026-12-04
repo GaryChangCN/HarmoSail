@@ -2,7 +2,7 @@
 
 **HarmoSail is inspired by imxieyi’s [Kernarium](https://github.com/imxieyi/Kernarium) and uses parts of its implementation.** It runs a real ARM64 User-Mode Linux kernel inside a signed HarmonyOS app, with Debian, multiple terminals and a GPU-rendered Linux desktop.
 
-**English** · [简体中文](README.zh-CN.md) · [Website](https://garychangcn.github.io/HarmoSail/) · [Changelog](CHANGELOG.md)
+**English** · [简体中文](README.zh-CN.md) · [Website](https://harmosail.garychang.cn/) · [Changelog](CHANGELOG.md)
 
 
 Open Terminal to start working in Debian 13. Select Desktop when you need graphical applications: Weston and the Linux desktop start on demand. Both views share files, processes and networking. A fresh full installation includes the desktop components; opening the terminal does not start them.
@@ -73,7 +73,7 @@ The phone CPU executes the **UML kernel natively**. Debian user programs run thr
 
 The Linux desktop uses Virgl GPU rendering, cached text textures and physical-pixel display modes. Node/npm and Harness cold starts can still be slow. Folding with oversized floating windows may require manually adjusting their size or position; broader application compatibility remains in development.
 
-[Architecture](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/architecture.md) · [Desktop and browser guide](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/mobile-desktop.md) · [Current roadmap](https://garychangcn.github.io/HarmoSail/roadmap.html)
+[Architecture](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/architecture.md) · [Desktop and browser guide](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/mobile-desktop.md) · [Current roadmap](https://harmosail.garychang.cn/roadmap.html)
 
 ## Build and run
 
