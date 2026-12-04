@@ -10,7 +10,7 @@ interface LicenseFile {
 
 @Component
 export struct SettingsAbout {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @Link page: string;
   @State private version: string = '';
   @State private licenses: LicenseFile[] = [];
@@ -84,7 +84,7 @@ export struct SettingsAbout {
   build() {
     Column({ space: 14 }) {
       if (this.page === 'about') {
-        Image($r('app.media.app_icon')).width(64).height(64).borderRadius(16).accessibilityLevel('no')
+        Image(this.palette.dark ? $r('app.media.logo_white') : $r('app.media.logo_black')).width(64).height(64).borderRadius(16).accessibilityLevel('no')
         Text('HarmoSail').fontSize(25).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground)
         Text(this.version).id('about-version').fontSize(13).fontColor(this.palette.muted)
         Text('灵感来源于 imxieyi 的 Kernarium，在鸿蒙上运行 Linux。感谢上游作者与所有开源贡献者。')
@@ -92,7 +92,7 @@ export struct SettingsAbout {
         this.linkRow('开源仓库', 'GitHub · GaryChangCN/HarmoSail', 'about-source',
           () => this.open('https://github.com/GaryChangCN/HarmoSail'))
         this.linkRow('项目官网', '使用说明与项目介绍', 'about-website',
-          () => this.open('https://garychangcn.github.io/HarmoSail/'))
+          () => this.open('https://harmosail.garychang.cn/'))
         this.linkRow('Kernarium', 'imxieyi/Kernarium', 'about-upstream',
           () => this.open('https://github.com/imxieyi/Kernarium'))
         this.linkRow('第三方开源软件', '离线查看随包许可证与版权声明', 'about-licenses',
@@ -111,7 +111,7 @@ export struct SettingsAbout {
         }
         Text('Debian、Weston 及发行版软件包的完整声明位于 Linux 内的 /usr/share/doc/<包名>/copyright。Node.js 与随附 npm 的声明位于 /usr/local/lib/nodejs/LICENSE。DeepSeek Harness 及其依赖清单位于 /opt/harmosail/harness/DEPENDENCIES.json，完整声明位于同目录的 THIRD-PARTY-NOTICES.txt。')
           .id('license-guest-notices').fontSize(13).lineHeight(21).fontColor(this.palette.secondary).copyOption(CopyOptions.LocalDevice)
-        Text('查看声明不代表组合二进制已满足再分发条件。项目当前仅公开源码；组合二进制的许可兼容性与对应源码要求详见分发说明。')
+        Text('查看声明不代表组合二进制已满足再分发条件。项目当前仅公开源码；各组件许可与对应源码要求详见分发说明。')
           .fontSize(13).lineHeight(21).fontColor(this.palette.secondary)
       } else if (this.page === 'license') {
         Text(this.licenseTitle).fontSize(17).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground).width('100%')

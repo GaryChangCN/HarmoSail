@@ -2,17 +2,17 @@
 
 | 工件 | 版本与来源 |
 | --- | --- |
-| AArch32 解释器和 Virtio 设备 | 固定于 Kernarium `9bda5e83127a1d56970eabe15f68be02083cfc22`，许可证保存在 `third_party/kernarium/LICENSE` 并随原生 HAP 打包。许可证文件 SHA-256 为 `77dc7854b1bdc02d96ab5e531e1023482c94dc4a24d28637e2d3d26554b33346`。[固定源码](https://github.com/imxieyi/Kernarium/tree/9bda5e83127a1d56970eabe15f68be02083cfc22/darwin) |
+| 完整 ARM64 用户态执行器、软件 MMU 和 Virtio 设备 | 固定于 Kernarium `9bda5e83127a1d56970eabe15f68be02083cfc22`，许可证保存在 `third_party/kernarium/LICENSE` 并随原生 HAP 打包。许可证文件 SHA-256 为 `77dc7854b1bdc02d96ab5e531e1023482c94dc4a24d28637e2d3d26554b33346`。[固定源码](https://github.com/imxieyi/Kernarium/tree/9bda5e83127a1d56970eabe15f68be02083cfc22/darwin) |
 | mini-rv32ima 解释器、64 MiB 设备树 | [cnlohr/mini-rv32ima 固定提交](https://github.com/cnlohr/mini-rv32ima/tree/84858f58cb41899705e2ff2d6ee3b2d5c0795bfe/mini-rv32ima)。原始文件和 MIT 许可证位于 `third_party/mini-rv32ima/`。 |
 | Linux 6.1.14 + Buildroot 用户空间 | [上游预构建镜像](https://github.com/cnlohr/mini-rv32ima-images/tree/7da8c6e486b7d510426b5c2283cd338abcf04eb7/images)。文件名为 `linux-6.1.14-rv32nommu-cnl-1.zip`。校验和固定在 `scripts/prepare-image.py`。Linux、BusyBox 等组成部分分别保留各自许可。 |
 | ARM64 UML 内核和上游适配 | [Linux stable 固定提交](https://github.com/gregkh/linux/tree/f45ed76d6791cf72ff1265ee93511175bbbc2f18)、[Kernarium 补丁集](https://github.com/imxieyi/Kernarium/tree/9bda5e83127a1d56970eabe15f68be02083cfc22/kernel)。 |
-| ARM64 用户态指令解释器 | [Sylirre 的 arm64emu-user 固定提交](https://github.com/sylirre/arm64emu-user/tree/90fe88ca71794d29eecddc4b8925d68b79a2c342)。使用 `src/core` 中的 CPU、解码器和浮点实现。云端 SDK 与原生签名包保留上游 LICENSE 和 NOTICE。 |
 | ARM64 初始 ramdisk 的静态 BusyBox | [BusyBox 1.36.1 源码](https://busybox.net/downloads/busybox-1.36.1.tar.bz2)。源码 SHA-256 在 `scripts/build-uml-rootfs.sh` 中固定。 |
 | 网络后端 | [libslirp 4.9.7](https://gitlab.freedesktop.org/slirp/libslirp/-/tree/ce12dcddf710a71dc0de6450ec95edbadf8e9f66)，采用与上游 Kernarium 相同的提交和补丁序列；额外适配鸿蒙 NetManager DNS。源归档校验值见 `scripts/build-uml-network.sh`。 |
 | 网络后端依赖 | [GLib 2.80.5](https://download.gnome.org/sources/glib/2.80/)、[PCRE2 10.44](https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.44)、[libffi 3.4.6](https://github.com/libffi/libffi/releases/tag/v3.4.6)、[proxy-libintl 0.4](https://github.com/frida/proxy-libintl/tree/c03e1a74b17fa7ec467e110130775409e4828a4c)。鸿蒙目标构建和校验值见 `scripts/build-ohos-glib.sh`。 |
 | ARM64 发行版根盘 | Alpine 3.24.2 aarch64 官方 minirootfs，源归档 SHA-256 为 `9bf70a7f18ea44094cbb5f70c58f9af129c8214745743db0e68e5502cc2ce773`，对应 Kernarium starter 的固定输入。包清单在 Actions 的 `full/alpine-packages.txt`，发行版内附公钥和证书库。下载源见 [Alpine aarch64 归档](https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/)。 |
 | ext4 离线扩容 | 从 e2fsprogs 1.47.3 源码编译静态 ARM64 `dumpe2fs`、`e2fsck` 和 `resize2fs`，归档 SHA-256 为 `857e6ef800feaa2bb4578fbc810214be5d3c88b072ea53c5384733a965737329`。来宾内的 `/run/harmosail/e2fsprogs-NOTICE` 收录上游许可说明。[上游源码与校验和](https://www.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.3/) |
-实验开发包另含完整 Kernarium 非 JIT 用户态执行器和静态软件 MMU，仍固定为上表同一提交。`native/kernarium-full/` 适配 POSIX 文件后备内存、线程锁和鸿蒙 C++ 标准库；保留上游执行器及汇编处理函数。该后端单独链接，不依赖 arm64emu-user，AOT 暂不启用。包含混合后端的整个 HAP 仍受下述组合分发限制约束。
+
+开发版使用完整 Kernarium 非 JIT 用户态执行器和静态软件 MMU，固定为上表同一提交。`native/kernarium-full/` 适配 POSIX 文件后备内存、线程锁和鸿蒙 C++ 标准库；保留上游执行器及汇编处理函数的版权与许可。HAP 只包含这套用户态后端，AOT 暂不启用。随包声明按实际组件打包。
 
 ## Debian 桌面根盘
 
@@ -30,7 +30,7 @@ HarmoSail 使用固定上游 Kernarium 在 `dependencies/manifest.tsv` 中指定
 
 仓库收录源码、补丁、许可证和宿主测试所需的小型合成夹具。RV32 预构建镜像通过固定哈希从上游获取。ARM64 SDK、含发行版的磁盘和签名 HAP 均由开发者在构建时生成。
 
-Linux 内核采用 GPL-2.0-only。EL0 解释器上游声明 Apache-2.0，其 LICENSE 和 NOTICE 收录在 `third_party/arm64emu-user/`。两者在本机链接到同一原生库。整体二进制的许可证兼容性尚未解决，所以本项目仅公开源码，公开 CI 的 SDK 可按构建者提供的证书加密取回。公开流程也不上传明文根盘、内核或 HAP。再次分发组合二进制前需解决组件许可证兼容性、提供适用的对应源代码及构建脚本，并保留第三方通知。发行版中的每个软件包仍适用各自的许可证。[Linux 许可规则](https://docs.kernel.org/process/license-rules.html) · [Apache Software Foundation 兼容性说明](https://www.apache.org/licenses/GPL-compatibility.html)
+Linux 内核和 Kernarium 组件保留各自的 GPL 许可与文件版权。完整开发包及 SDK 继续通过构建者提供的证书加密交付，公开流程不上传明文根盘、内核或 HAP。再次分发前仍需核对全部实际组件的许可、提供适用的对应源代码及构建脚本，并保留第三方通知；发行版每个软件包适用各自许可。仓库中未打入当前 HAP 的历史测试依赖，其原始许可证仍随对应源码保留。
 
 Plasma 显示适配器使用 KDE 的输出管理协议，由 Ubuntu 的 plasma-wayland-protocols 与 wayland-scanner 在构建时生成绑定。生成的绑定遵循协议文件中的许可声明。程序动态使用来宾自带的 libwayland-client。协议包的版权文件随初始 ramdisk 保存。[KDE 协议源码](https://invent.kde.org/libraries/plasma-wayland-protocols)
 

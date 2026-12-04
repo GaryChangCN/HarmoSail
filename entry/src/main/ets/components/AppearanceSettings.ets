@@ -4,9 +4,9 @@ import { AppPalette, makePalette, applyAppearance } from '../theme/Appearance';
 
 @Component
 export struct AppearanceSettings {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @StorageLink('appearanceMode') mode: string = 'system';
-  @StorageLink('appearanceAccent') accent: string = 'green';
+  @StorageLink('appearanceAccent') accent: string = 'blue';
 
   private update(): void {
     applyAppearance(this.getUIContext().getHostContext() as common.UIAbilityContext);

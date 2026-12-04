@@ -4,7 +4,7 @@ export const sessionHeaderHeight: number = 46;
 
 @Component
 struct SessionSegment {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @Prop label: string;
   @Prop description: string;
   @Prop selected: boolean;
@@ -27,7 +27,7 @@ struct SessionSegment {
 
 @Component
 export struct SessionHeader {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @State availableWidth: number = 0;
   @Prop desktop: boolean = false;
   @Prop showControls: boolean = true;
@@ -70,7 +70,7 @@ export struct SessionHeader {
   build() {
     Row({ space: 2 }) {
       if (this.availableWidth >= 600) {
-        Image($r('app.media.app_icon')).width(24).height(24).accessibilityLevel('no')
+        Image(this.palette.dark ? $r('app.media.logo_white') : $r('app.media.logo_black')).width(24).height(24).accessibilityLevel('no')
         Text($r('app.string.app_name')).fontSize(17).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground)
           .margin({ left: 4, right: 14 })
       }

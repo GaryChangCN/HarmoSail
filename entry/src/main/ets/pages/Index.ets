@@ -6,7 +6,7 @@ import { util } from '@kit.ArkTS';
 @Entry
 @Component
 struct Index {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @State transcript: string = '';
   @State command: string = '';
   @State active: boolean = false;

@@ -28,7 +28,7 @@ Application views captured on Pura X Max. Select an image for a closer look.
 | Linux desktop | A Linux Wayland client renders wallpaper, shortcuts, a taskbar and its own Files window through EGL/OpenGL ES. Weston manages application windows. This runs inside Debian; ArkUI displays the output and handles input. |
 | Windows and input | Float or maximize windows, drag their title bars and resize their borders. Choose direct touch or trackpad-style mouse input. In mouse mode, tap to click, double-tap and hold to drag, or long-press for right click. Use the HarmonyOS keyboard with Esc, Tab, arrows and Ctrl shortcuts. |
 | Foldable screens | Render at physical display resolution; opening the keyboard does not change the Linux display mode. Pura X Max inner/cover switching preserves the running desktop and maximized Files window. |
-| Appearance and settings | App Settings → Appearance provides System, Light and Dark modes and Green, Blue, Purple and Graphite palettes. Separate pages cover resources, Linux version, networking, preinstalled software, background operation and licenses. |
+| Appearance and settings | App Settings → Appearance provides System, Light and Dark modes and Green, Blue, Purple and Graphite palettes, with Blue as the default. Separate pages cover resources, Linux version, networking, preinstalled software, background operation and licenses. |
 | Storage and resources | A read-only Debian system with a persistent writable overlay, initially 2 GiB and expandable to 4 or 8 GiB. CPU and memory limits are configurable. In-place upgrades retain user data. |
 | Networking | A virtual network provides guest internet access. Host loopback port 8080 forwards to Debian, so the phone browser can open local services without a bundled Chromium. |
 
@@ -57,7 +57,7 @@ Open the authenticated launch URL printed by DSH. Keep its temporary token priva
 
 ### Upgrades and background operation
 
-Upgrading retains the writable disk. Current AOT builds verify and update the bundled read-only system to match its signed AOT component. Older disks missing desktop components can install them online without rebuilding user data. Existing installations can add the CLI tools after upgrading:
+Upgrading retains the writable disk. Development builds verify and update the bundled read-only system. Older disks missing desktop components can install them online without rebuilding user data. Existing installations can add the CLI tools after upgrading:
 
 ```sh
 sudo apt-get update && xargs -a /run/harmosail/cli-packages sudo apt-get install -y --no-install-recommends
@@ -69,7 +69,7 @@ HarmoSail requests background execution time and keeps Debian runnable when you 
 
 ## Execution and current limits
 
-The phone CPU executes the **UML kernel natively**. Debian user programs run through Sylirre/arm64emu-user, Kernarium-derived basic-block fast paths and **signed AOT for selected matching code**. New binaries, dynamic code and unsupported paths fall back to the execution engine. This is not native-speed execution for arbitrary Linux applications.
+The phone CPU executes the **UML kernel natively**. Debian user programs use the **complete Kernarium ARM64 execution engine** and its software MMU. The development app ships one userspace backend, without a mixed-engine fallback or AOT. This improves ordinary Node command startup and npm installation; cold starts can still be slow, and arbitrary Linux applications do not execute at native speed.
 
 The Linux desktop uses Virgl GPU rendering, cached text textures and physical-pixel display modes. Node/npm and Harness cold starts can still be slow. Folding with oversized floating windows may require manually adjusting their size or position; broader application compatibility remains in development.
 
@@ -82,7 +82,7 @@ git clone https://github.com/GaryChangCN/HarmoSail.git
 cd HarmoSail
 ```
 
-Use your fork's **GitHub Actions ARM64 runner** to build the full unsigned HAP with `phone_hap=true` and `debian_aot=true`. Sign locally with DevEco's tools and a profile for your own device; signing credentials stay on your computer. The bundle name is `org.harmosail.linux`. Allow room for the HAP, extracted system and writable disk. The 2 GiB setting is writable capacity, not the total installation size.
+Use your fork's **GitHub Actions ARM64 runner** to build the full unsigned HAP with `phone_hap=true`. Sign locally with DevEco's tools and a profile for your own device; signing credentials stay on your computer. The bundle name is `org.harmosail.linux`. Allow room for the HAP, extracted system and writable disk. The 2 GiB setting is writable capacity, not the total installation size.
 
 [Full build and signing guide](docs/build.md) · [Sources and redistribution conditions](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/third-party.md)
 

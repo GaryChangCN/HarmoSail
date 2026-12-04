@@ -58,7 +58,7 @@ function label(name: string): string {
 
 @Component
 export struct StarterSelector {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @Prop bootDisk: string = '';
   @Prop beforeBoot: boolean = false;
   @Prop filesDir: string;

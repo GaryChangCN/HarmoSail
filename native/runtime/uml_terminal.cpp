@@ -117,24 +117,24 @@ void log(const char* s, size_t n) {
 }
 int stopping() { return terminal.stopping.load(); }
 
-void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::string image, bool spaceTest, unsigned requestedCpus, const std::string& backend) {
+void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::string image, bool spaceTest, unsigned requestedCpus) {
     void* lib = nullptr;
     int ram = -1;
     try {
         const bool android = image.size() >= 8 && image.compare(image.size() - 8, 8, ".android") == 0;
         lib = dlopen(android ? "libharmosail_android.so" :
-                     (backend == "kernarium" ? "libharmosail_linux_kernarium.so" : "libharmosail_linux.so"),
+                     "libharmosail_linux.so",
                      RTLD_NOW | RTLD_LOCAL);
         if (!lib) throw std::runtime_error(dlerror());
         if (!android) {
             auto identity = reinterpret_cast<const char* (*)()>(dlsym(lib, "harmosail_user_backend"));
             auto setAot = reinterpret_cast<void (*)(int)>(dlsym(lib, "harmosail_set_aot_enabled"));
-            const std::string expected = backend == "kernarium" ? "kernarium" : "mixed";
+            const std::string expected = "kernarium";
             if (!identity || identity() != expected || !setAot)
                 throw std::runtime_error("Userspace backend identity/control mismatch");
-            setAot(backend == "mixed-aot");
+            setAot(0);
             const std::string message = "Userspace backend: " + expected +
-                "; AOT requested: " + (backend == "mixed-aot" ? "on" : "off") + "\n";
+                "; AOT: off\n";
             log(message.data(), message.size());
         }
         auto run = reinterpret_cast<decltype(&harmosail_native_run)>(dlsym(lib, "harmosail_native_run"));
@@ -279,9 +279,7 @@ bool supportsRamMiB(double size) {
            size == 768 || size == 1024 || size == 1536 || size == 2048;
 }
 
-void start(const std::string& filesDir, unsigned memoryMiB, unsigned rootMiB, const std::string& image, bool spaceTest, unsigned requestedCpus, const std::string& backend) {
-    if (backend != "mixed-aot" && backend != "mixed" && backend != "kernarium")
-        throw std::invalid_argument("Unsupported userspace backend");
+void start(const std::string& filesDir, unsigned memoryMiB, unsigned rootMiB, const std::string& image, bool spaceTest, unsigned requestedCpus) {
     if (requestedCpus > 2) throw std::invalid_argument("Unsupported vCPU count");
     if (!supportsRamMiB(memoryMiB)) throw std::invalid_argument("Unsupported guest RAM size");
     if (rootMiB != 0 && rootMiB != 1024 && rootMiB != 2048 && rootMiB != 4096 && rootMiB != 8192) throw std::invalid_argument("Unsupported root disk capacity");
@@ -297,7 +295,7 @@ void start(const std::string& filesDir, unsigned memoryMiB, unsigned rootMiB, co
         terminal.stopping.store(false);
         terminal.endReason.store("stopped");
         terminal.active.store(true);
-        terminal.thread = std::thread(boot, filesDir, memoryMiB, rootMiB, image, spaceTest, requestedCpus, backend);
+        terminal.thread = std::thread(boot, filesDir, memoryMiB, rootMiB, image, spaceTest, requestedCpus);
     } catch (...) {
         terminal.active.store(false);
         terminal.input.closeBoth();

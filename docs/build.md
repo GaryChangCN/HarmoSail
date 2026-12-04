@@ -43,10 +43,10 @@ tar -xzf .work/cloud/sdk.tar.gz -C .work/cloud/sdk
 
 Obtain Linux ARM64 Command Line Tools **26.0.0.865** from Huawei Developer. Store its valid download URL in the Actions secret `HARMOSAIL_PERF_CLI_URL`, using GitHub's secret input or `gh secret set` through standard input. The workflow verifies SHA-256 `1a37d1f867ca47da49df947850d2f0fdaf696bc5b0c277e35249577159a47aed`. Download URLs may expire; update the secret when necessary. The toolchain is not redistributed or cached by this workflow.
 
-从华为开发者官网取得上述工具链的有效下载地址，仅保存到 Actions secret。过期后需更新。运行以下构建会从源码生成内核、鸿蒙图形与网络库、干净 Debian、匹配的 AOT 组件及未签名 HAP：
+从华为开发者官网取得上述工具链的有效下载地址，仅保存到 Actions secret。过期后需更新。运行以下构建会从源码生成内核、鸿蒙图形与网络库、干净 Debian、完整 Kernarium 用户态执行器及未签名 HAP（不含混合后端与 AOT）：
 
 ```sh
-gh workflow run arm64-uml.yml --ref main -f phone_hap=true -f debian_aot=true
+gh workflow run arm64-uml.yml --ref main -f phone_hap=true
 # Set RUN_ID to this completed run.
 mkdir -p .work/phone-hap
 gh run download "$RUN_ID" -n harmosail-unsigned-hap-sealed -D .work/phone-hap
@@ -63,7 +63,7 @@ hdc -t "$TARGET" install -r .work/phone-hap/HarmoSail-signed.hap
 hdc -t "$TARGET" shell aa start -b org.harmosail.linux -a EntryAbility
 ```
 
-Set `TARGET` to your own device. An upgrade must retain bundle name and signing identity. The writable overlay starts at 2 GiB and can grow to 4/8 GiB. Total installation space also includes the HAP and extracted system. Preserve existing disks; never mix an AOT component with an unrelated system image.
+Set `TARGET` to your own device. An upgrade must retain bundle name and signing identity. The writable overlay starts at 2 GiB and can grow to 4/8 GiB. Total installation space also includes the HAP and extracted system. Preserve existing writable disks. The development HAP uses the complete Kernarium engine without AOT.
 
 覆盖安装须保留包名与签名身份。可写层默认 2 GiB，可扩容到 4／8 GiB；安装总占用还包括 HAP 和只读系统。已有用户磁盘的升级方式见[桌面指南](mobile-desktop.md)。
 

@@ -35,14 +35,14 @@ FEATURES = [('Debian, ready to use',
  ('Choose your appearance',
   '选择外观',
   'App Settings → Appearance offers System, Light and Dark modes, plus Green, Blue, Purple and Graphite '
-  'palettes. Preferences survive reopening the app.',
-  '「App 设置 → 外观设置」提供跟随系统、浅色和深色模式，以及绿、蓝、紫、石墨配色。重开应用后保留选择。'),
+  'palettes. Blue is the default; preferences survive reopening the app.',
+  '「App 设置 → 外观设置」提供跟随系统、浅色和深色模式，以及绿、蓝、紫、石墨配色，默认蓝色。重开应用后保留选择。'),
  ('Your tools and files stay with you',
   '工具与文件保留在磁盘上',
   'Fresh images include curl, Git, SSH, Python and common shell tools. The writable disk starts at 2 GiB and '
   'can grow to 4 or 8 GiB. Updates retain the writable data while validating the bundled read-only system '
-  'and its AOT component.',
-  '新镜像预装 curl、Git、SSH、Python 等常用工具。可写盘默认 2 GiB，可扩展为 4 或 8 GiB。升级保留可写数据，并校验随包只读系统与 AOT 组件。'),
+  'image.',
+  '新镜像预装 curl、Git、SSH、Python 等常用工具。可写盘默认 2 GiB，可扩展为 4 或 8 GiB。升级保留可写数据，并校验随包只读系统。'),
  ('Use the phone browser',
   '使用手机浏览器',
   'Run a local web service in Debian and reach forwarded port 8080 at 127.0.0.1 on the phone. Start the '
@@ -51,10 +51,10 @@ FEATURES = [('Debian, ready to use',
   '在 Debian 启动本地 Web 服务，通过手机的 127.0.0.1 访问转发的 8080 端口。预装的官方 DSH 从终端启动，在系统浏览器打开带认证的启动地址。镜像不再预装 Chromium。'),
  ('Native kernel, translated userspace',
   '原生内核与用户态翻译',
-  'The phone executes the ARM64 UML kernel natively. Guest applications use the ARM64 interpreter and '
-  'basic-block engine, with signed AOT for selected matching binaries. This is not native-speed execution of '
-  'every Debian program.',
-  '手机原生执行 ARM64 UML 内核。来宾程序使用 ARM64 解释器与基本块引擎，选定且匹配的二进制可走签名 AOT；并非所有 Debian 程序都按原生速度执行。'),
+  'The phone executes the ARM64 UML kernel natively. Debian applications use the complete Kernarium '
+  'ARM64 engine and software MMU, without a mixed-backend fallback or AOT. Arbitrary Debian programs '
+  'do not execute at native speed.',
+  '手机原生执行 ARM64 UML 内核。Debian 应用统一使用完整 Kernarium ARM64 执行器和软件 MMU，没有混合后端回退，不启用 AOT；并非所有程序都按原生速度执行。'),
  ('Background guidance and resources',
   '后台引导与资源设置',
   'Choose one or two vCPUs and a memory limit. Background settings explain the system floating window, '
@@ -64,9 +64,9 @@ FEATURES = [('Debian, ready to use',
 
 ROADMAP = [('Application startup performance',
   '应用启动性能',
-  'Improve Node/npm and DSH startup. AOT applies only to matching supported code; dependency loading, '
+  'Continue improving Node/npm and DSH startup with the complete Kernarium engine; dependency loading, '
   'interpretation and I/O can still make cold starts slow.',
-  '改善 Node/npm 和 DSH 的启动速度。AOT 仅覆盖匹配且支持的代码，依赖加载、解释执行和 I/O 仍可能导致冷启动较慢。'),
+  '继续改善完整 Kernarium 后端上的 Node/npm 和 DSH 启动速度；依赖加载、解释执行和 I/O 仍可能导致冷启动较慢。'),
  ('More window and fold cases',
   '更多窗口与折叠场景',
   'Improve floating-window placement when folding, especially for windows larger than the new display. '
@@ -84,6 +84,17 @@ ROADMAP = [('Application startup performance',
   '改善宿主键盘、GPU、音频和应用兼容性。用户态 JIT、Wine／Proton 尚非可用发行功能；当前聚焦 Linux，Android 暂缓。')]
 
 CHANGES = [('2026-12-05',
+  'Complete Kernarium by default',
+  '默认使用完整 Kernarium',
+  'Use one complete Kernarium ARM64 userspace engine while retaining UML and Debian. Remove the mixed-backend '
+  'switch and libraries. Reduce waiting for original Node commands, npm installation and DSH Web startup; '
+  'cold starts can still take time. This backend does not enable AOT.',
+  '保留 UML 与 Debian，用户态统一使用完整 Kernarium，移除混合后端切换与库。减少原版 Node 命令、npm 安装和 DSH Web 启动等待；冷启动仍可能较慢。此后端不启用 AOT。', ''),
+ ('2026-12-05', 'Blue appearance and adaptive branding', '蓝色外观与明暗标识',
+  'Default to the existing Blue app palette and use it on the website. Keep the black-background launcher icon; '
+  'use transparent sail marks matched to light and dark surfaces. Align the session-restart notice with the app theme.',
+  'App 默认使用现有蓝色配色，官网同步蓝色。启动图标保留黑底，页面标识按明暗背景使用透明底黑白帆船；会话重启提示统一为应用主题样式。', ''),
+('2026-12-05',
   'GPU desktop and Linux windows',
   'GPU 桌面与 Linux 窗口',
   'Replace Plasma with an on-demand Wayland desktop in Debian: GPU wallpaper, icons, taskbar and a '
@@ -110,8 +121,8 @@ CHANGES = [('2026-12-05',
   'Bundled tools and persistent storage',
   '预装工具与持久化存储',
   'Ship system Node.js 26.14.0, npm 11.21.3 with npmmirror, and official DSH 0.2.2-rc.5. Use the '
-  'phone browser instead of bundling Chromium. Keep writable data through system/AOT updates and '
+  'phone browser instead of bundling Chromium. Keep writable data through system updates and '
   'offer 2/4/8 GiB storage sizes.',
   '内置系统级 Node.js 26.14.0、默认使用 npmmirror 的 npm 11.21.3 和官方 DSH 0.2.2-rc.5。使用手机浏览器，不再预装 '
-  'Chromium。更新系统与 AOT 时保留可写数据，提供 2／4／8 GiB 存储选项。',
+  'Chromium。更新系统时保留可写数据，提供 2／4／8 GiB 存储选项。',
   '')]

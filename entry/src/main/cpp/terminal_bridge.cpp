@@ -39,8 +39,8 @@ napi_value androidAvailable(napi_env env, napi_callback_info) {
 }
 napi_value start(napi_env env, napi_callback_info info) {
     try {
-        napi_value args[7];
-        size_t count = 7;
+        napi_value args[6];
+        size_t count = 6;
         bool spaceTest = false;
         double memory = 0, root = 0, cpus = 0;
         if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok || !count)
@@ -56,8 +56,7 @@ napi_value start(napi_env env, napi_callback_info info) {
             (cpus != 0 && cpus != 1 && cpus != 2)))
             throw std::invalid_argument("Unsupported vCPU count");
         harmosail::uml::start(textArg(env, args[0]), static_cast<unsigned>(memory), static_cast<unsigned>(root),
-                           count > 3 ? textArg(env, args[3]) : "", spaceTest, static_cast<unsigned>(cpus),
-                           count > 6 ? textArg(env, args[6], 32) : "mixed-aot");
+                           count > 3 ? textArg(env, args[3]) : "", spaceTest, static_cast<unsigned>(cpus));
     }
     catch (const std::exception& e) { napi_throw_error(env, nullptr, e.what()); return nullptr; }
     napi_value v;

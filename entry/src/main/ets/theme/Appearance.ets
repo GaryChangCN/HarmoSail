@@ -6,9 +6,9 @@ import { preferences } from '@kit.ArkData';
 export function initializeAppearance(context: common.UIAbilityContext): void {
   const saved = preferences.getPreferencesSync(context, { name: 'harmosail-appearance' });
   const mode = String(saved.getSync('mode', 'system'));
-  const accent = String(saved.getSync('accent', 'green'));
+  const accent = String(saved.getSync('accent', 'blue'));
   AppStorage.setOrCreate<string>('appearanceMode', ['system', 'light', 'dark'].includes(mode) ? mode : 'system');
-  AppStorage.setOrCreate<string>('appearanceAccent', ['green', 'blue', 'purple', 'graphite'].includes(accent) ? accent : 'green');
+  AppStorage.setOrCreate<string>('appearanceAccent', ['green', 'blue', 'purple', 'graphite'].includes(accent) ? accent : 'blue');
   refreshAppearance(context, context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
 }
 
@@ -72,7 +72,7 @@ export function makePalette(accent: string, dark: boolean): AppPalette {
 
 export function refreshAppearance(context: common.UIAbilityContext, systemDark: boolean): void {
   const mode = AppStorage.get<string>('appearanceMode') ?? 'system';
-  const accent = AppStorage.get<string>('appearanceAccent') ?? 'green';
+  const accent = AppStorage.get<string>('appearanceAccent') ?? 'blue';
   const palette = makePalette(accent, mode === 'dark' || (mode === 'system' && systemDark));
   AppStorage.setOrCreate<AppPalette>('appPalette', palette);
   window.getLastWindow(context).then((main: window.Window) => {
@@ -86,7 +86,7 @@ export function applyAppearance(context: common.UIAbilityContext): void {
   const mode = AppStorage.get<string>('appearanceMode') ?? 'system';
   const saved = preferences.getPreferencesSync(context, { name: 'harmosail-appearance' });
   saved.putSync('mode', mode);
-  saved.putSync('accent', AppStorage.get<string>('appearanceAccent') ?? 'green');
+  saved.putSync('accent', AppStorage.get<string>('appearanceAccent') ?? 'blue');
   saved.flushSync();
   context.getApplicationContext().setColorMode(mode === 'dark' ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK :
     (mode === 'light' ? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT : ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET));

@@ -5,7 +5,7 @@ import guest from 'libharmosail.so';
 
 @Component
 export struct GuestLocation {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @Prop @Watch('sync') powered: boolean = false;
   @StorageLink('umlForeground') @Watch('sync') foreground: boolean = false;
   @State sharing: boolean = false;

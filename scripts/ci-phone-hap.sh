@@ -18,18 +18,12 @@ export HARMOSAIL_CLI_PACKAGES="$workspace/kernel/uml/rootfs/plasma/cli-packages"
 # Deliver current helpers and the Debian ABI display module to existing disks too.
 python3 tests/mobile-initramfs.py
 sudo python3 scripts/refresh-mobile-initramfs.py "$RUNNER_TEMP/uml/artifact" "$work/image/roots/debian-plasma"
-disk=debian-13-plasma-wayland.img
-if [[ ${HARMOSAIL_DEBIAN_AOT:-0} == 1 ]]; then
-    rootfs="$work/image/roots/debian-plasma"
-    system="$work/starter/debian-13-plasma-wayland.erofs"
-    git -C upstream apply "$workspace/third_party/kernarium/patches/aot-elf-view.patch"
-    sudo mkfs.erofs -zlz4 "$system" "$rootfs"
-    sudo fsck.erofs "$system"
-    mkdir "$work/immutable"
-    sudo mount -t erofs -o ro,loop "$system" "$work/immutable"
-    export HARMOSAIL_AOT_PACK="$work/aot"
-    sudo python3 scripts/build-debian-aot.py "$work/immutable" "$system" upstream "$HARMOSAIL_AOT_PACK"
-    python3 - "$work/starter" <<'PYMETA'
+# Keep the immutable system / writable overlay layout independently of AOT.
+rootfs="$work/image/roots/debian-plasma"
+system="$work/starter/debian-13-plasma-wayland.erofs"
+sudo mkfs.erofs -zlz4 "$system" "$rootfs"
+sudo fsck.erofs "$system"
+python3 - "$work/starter" <<'PYMETA'
 import hashlib, json, pathlib, shutil, sys
 directory = pathlib.Path(sys.argv[1])
 path = directory / "release-manifest.json"
@@ -46,8 +40,7 @@ manifest["artifacts"][dest] = dict(size=size, sha256=digest, disk=dict(size=size
 shutil.copyfile(directory/(src+".packages.tsv"), directory/(dest+".packages.tsv"))
 path.write_text(json.dumps(manifest))
 PYMETA
-    disk=debian-13-plasma-wayland.erofs
-fi
+disk=debian-13-plasma-wayland.erofs
 # Validate the complete engine against the same newly built Debian used in the HAP.
 python3 scripts/compile-complete-kernarium.py upstream "$work/kernarium-linux" --linux-runner
 HARMOSAIL_COMPLETE_BACKEND="$work/kernarium-linux" HARMOSAIL_VIRGL_PREFIX="$RUNNER_TEMP/renderer/venus/linux" \

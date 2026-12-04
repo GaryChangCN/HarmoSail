@@ -28,7 +28,7 @@
 | Linux 桌面 | Linux Wayland 客户端通过 EGL/OpenGL ES 绘制壁纸、快捷方式、任务栏和自有文件窗口，Weston 管理应用窗口。桌面运行在 Debian 内，ArkUI 负责显示和输入。 |
 | 窗口与输入 | 支持浮动、最大化、拖动标题栏和调整窗口边缘。可选直接触摸或触控板式鼠标操作：轻点左键、双击后按住拖动、长按右键。鸿蒙键盘配合 Esc、Tab、方向键和 Ctrl 组合键。 |
 | 折叠屏 | 按实际显示像素绘制，键盘弹出不切换 Linux 分辨率。Pura X Max 内外屏切换保留运行中的桌面与最大化文件窗口。 |
-| 外观与设置 | 独立的「App 设置 → 外观设置」，支持跟随系统、浅色、深色及绿、蓝、紫、石墨配色。资源、Linux 版本、网络、预装软件、后台运行和开源许可各有相应页面。 |
+| 外观与设置 | 独立的「App 设置 → 外观设置」，支持跟随系统、浅色、深色及绿、蓝、紫、石墨配色（默认蓝色）。资源、Linux 版本、网络、预装软件、后台运行和开源许可各有相应页面。 |
 | 存储与资源 | 只读 Debian 系统搭配持久化可写盘，默认 2 GiB，可扩到 4 或 8 GiB；可调整 CPU 和内存限制。覆盖升级保留用户数据。 |
 | 网络 | 虚拟网卡提供来宾联网。手机本地回环端口 8080 转发到 Debian，使用手机浏览器打开本地服务，无需预装 Chromium。 |
 
@@ -57,7 +57,7 @@ dsh web --no-open --host 10.0.2.15 --port 8080 \
 
 ### 升级与后台运行
 
-覆盖升级保留可写盘。当前 AOT 构建校验并更新随包只读系统，使它与签名 AOT 组件匹配。旧盘缺少桌面组件时可联网补装，不重建用户数据。老用户升级后可补齐命令行工具：
+覆盖升级保留可写盘。开发版校验并更新随包只读系统。旧盘缺少桌面组件时可联网补装，不重建用户数据。老用户升级后可补齐命令行工具：
 
 ```sh
 sudo apt-get update && xargs -a /run/harmosail/cli-packages sudo apt-get install -y --no-install-recommends
@@ -69,7 +69,7 @@ sudo apt-get update && xargs -a /run/harmosail/cli-packages sudo apt-get install
 
 ## 运行原理与当前限制
 
-手机 CPU **原生执行 UML 内核**。Debian 用户程序通过 Sylirre/arm64emu-user、来自 Kernarium 的基本块快速路径，以及**面向匹配代码的签名 AOT** 执行。新安装的二进制、动态代码和未覆盖路径会回到执行引擎，不能理解为任意 Linux 程序都能原生速度运行。
+手机 CPU **原生执行 UML 内核**。Debian 用户程序统一使用**完整 Kernarium ARM64 执行器**及其软件 MMU。开发版只包含这一套用户态后端，没有混合后端回退，也不启用 AOT。普通 Node 命令启动和 npm 安装等待有所减少；冷启动仍可能较慢，不能理解为任意 Linux 程序都能原生速度运行。
 
 Linux 桌面通过 Virgl 使用 GPU，采用文字纹理缓存和物理像素显示模式。Node/npm 和 Harness 冷启动仍可能较慢；折叠时，超出屏幕的浮动窗口可能需要手动调整大小或位置，更多应用的兼容性也在持续完善。
 
@@ -82,7 +82,7 @@ git clone https://github.com/GaryChangCN/HarmoSail.git
 cd HarmoSail
 ```
 
-在自己的 fork 中使用 **GitHub Actions ARM64 runner**，开启 `phone_hap=true` 和 `debian_aot=true` 构建完整未签名 HAP，再在本机用 DevEco 工具和匹配设备的 profile 签名，签名凭据只保存在本机。包名为 `org.harmosail.linux`。请为安装包、解压后的系统和可写盘预留空间；2 GiB 是可写容量，不是应用总占用。
+在自己的 fork 中使用 **GitHub Actions ARM64 runner**，开启 `phone_hap=true` 构建完整未签名 HAP，再在本机用 DevEco 工具和匹配设备的 profile 签名，签名凭据只保存在本机。包名为 `org.harmosail.linux`。请为安装包、解压后的系统和可写盘预留空间；2 GiB 是可写容量，不是应用总占用。
 
 [完整版构建与签名指南](docs/build.md) · [第三方来源与再分发条件](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/third-party.md)
 

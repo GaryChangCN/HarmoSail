@@ -6,7 +6,7 @@ PersistentStorage.persistProp<number>('umlBootMemory', 0);
 @Entry
 @Component
 struct StartupDisks {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @StorageLink('umlBootMemory') nextMemory: number = 0;
 
   build() {

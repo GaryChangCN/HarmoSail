@@ -38,8 +38,7 @@ def segments(blob):
     return spans
 
 
-DESKTOP_DISK = ('debian-13-plasma-wayland.erofs' if os.environ.get('HARMOSAIL_DEBIAN_AOT') == '1'
-                else 'debian-13-plasma-wayland.img')
+DESKTOP_DISK = 'debian-13-plasma-wayland.erofs'
 DESKTOP_FILE = DESKTOP_DISK + '.zst'
 
 
@@ -107,14 +106,14 @@ def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=Fa
     for path in [*(f for f in sdk.rglob('*') if f.is_file()), artifact/'rootfs.cpio']:
         if f'{sha(path.read_bytes())}  ./{path.relative_to(artifact)}' not in manifest:
             raise RuntimeError(f'Unverified artifact input {path}')
-    subprocess.run([sys.executable, ROOT/'scripts/link-uml-target.py', sdk, LIB,
-                    '--ndk', ndk], check=True)
     full_dir = Path(os.environ['RUNNER_TEMP']) / 'kernarium-ohos'
     subprocess.run([sys.executable, ROOT/'scripts/compile-complete-kernarium.py',
                     ROOT/'upstream', full_dir, '--ndk', ndk], check=True)
-    full_lib = LIB.with_name('libharmosail_linux_kernarium.so')
+    full_lib = LIB
+    for name in ('libharmosail_linux_kernarium.so', 'libharmosail_blocks.so', 'libharmosail_debian_aot.so'):
+        LIB.with_name(name).unlink(missing_ok=True)
     subprocess.run([sys.executable, ROOT/'scripts/link-uml-target.py', sdk, full_lib,
-                    '--ndk', ndk, '--reuse-devices'],
+                    '--ndk', ndk],
                    env={**os.environ, 'HARMOSAIL_COMPLETE_BACKEND': str(full_dir)}, check=True)
     subprocess.run([sys.executable, ROOT/'scripts/check-kernarium-link.py', full_lib,
                     '--tools', ndk/'llvm/bin'], check=True)
@@ -146,15 +145,8 @@ def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=Fa
         shutil.copyfile(ROOT/'third_party/dsh/LICENSE-DSH', notices/'DeepSeek-Harness-LICENSE.txt')
     else:
         (notices/'DeepSeek-Harness-LICENSE.txt').unlink(missing_ok=True)
-    for name in ('LICENSE', 'NOTICE'):
-        shutil.copyfile(sdk/'el0'/name, notices/f'arm64emu-user-{name}.txt')
-    blocks_lib = LIB.with_name('libharmosail_blocks.so')
-    blocks_notice = notices/'Kernarium-blocks-NOTICE.md'
-    if (sdk/'blocks').is_dir():
-        shutil.copyfile(sdk/'blocks/NOTICE.md', blocks_notice)
-    else:
-        blocks_lib.unlink(missing_ok=True)
-        blocks_notice.unlink(missing_ok=True)
+    for name in ('arm64emu-user-LICENSE.txt', 'arm64emu-user-NOTICE.txt', 'Kernarium-blocks-NOTICE.md'):
+        (notices/name).unlink(missing_ok=True)
     network_lib = LIB.with_name('libharmosail_net.so')
     if (sdk/'net').is_dir():
         for license_file in (ROOT/'third_party/network-licenses').glob('*.txt'):
@@ -190,8 +182,9 @@ def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=Fa
             if segments(library.read_bytes()) != segments(hap.read('libs/arm64-v8a/' + library.name)):
                 raise RuntimeError('Packaged complete backend differs from verified library')
         packed = hap.read('libs/arm64-v8a/libharmosail_linux.so')
-        if (sdk/'blocks').is_dir() and segments(blocks_lib.read_bytes()) != segments(hap.read('libs/arm64-v8a/libharmosail_blocks.so')):
-            raise RuntimeError('Packaged Kernarium block engine differs from the linked program')
+        if any('arm64emu' in name or 'libharmosail_blocks' in name or
+               'libharmosail_linux_kernarium' in name or 'debian_aot' in name for name in hap.namelist()):
+            raise RuntimeError('Unexpected legacy backend or AOT in pure Kernarium HAP')
         if (sdk/'virtio').is_dir() and segments(virtio_lib.read_bytes()) != segments(hap.read('libs/arm64-v8a/libharmosail_virtio.so')):
             raise RuntimeError('Packaged Virtio service differs from the linked program')
         if (sdk/'net').is_dir() and segments(network_lib.read_bytes()) != segments(hap.read('libs/arm64-v8a/libharmosail_net.so')):

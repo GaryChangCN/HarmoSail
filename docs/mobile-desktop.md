@@ -31,7 +31,7 @@ display input controls. This lightweight shell does not include Plasma widgets.
 
 App updates retain the current Debian writable disk. Before starting Linux, the
 app verifies and atomically replaces an outdated bundled read-only system image
-so it continues to match the bundled AOT component; the writable overlay is untouched. The release menu does not
+while keeping the writable overlay untouched. The release menu does not
 expose Alpine, historical Plasma images or imported test disk selection. Existing
 experimental systems are not automatically deleted on other users' devices.
 Fresh images preinstall the desktop and its applications; no APT operation is

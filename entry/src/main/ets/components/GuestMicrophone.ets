@@ -6,7 +6,7 @@ PersistentStorage.persistProp<boolean>('umlMicWanted', false);
 
 @Component
 export struct GuestMicrophone {
-  @StorageLink('appPalette') palette: AppPalette = makePalette('green', true);
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
   @StorageLink('umlMicWanted') @Watch('sync') wanted: boolean = false;
   @StorageLink('umlForeground') @Watch('sync') foreground: boolean = false;
   @State microphoneOn: boolean = false;

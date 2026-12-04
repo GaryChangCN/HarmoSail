@@ -6,10 +6,6 @@ on:
         description: Build the full unsigned HarmonyOS HAP for local signing
         type: boolean
         default: false
-      debian_aot:
-        description: Include the immutable Debian system and matching signed AOT
-        type: boolean
-        default: true
       recipient_certificate:
         description: Optional base64 DER RSA certificate overriding HARMOSAIL_BUILD_RECIPIENT
         type: string
@@ -72,10 +68,8 @@ jobs:
         run: |
           scripts/build-uml-core.sh upstream linux "$RUNNER_TEMP/uml" >"$RUNNER_TEMP/private/kernel.log" 2>&1
           "$RUNNER_TEMP/uml/test-boot" >"$RUNNER_TEMP/private/boot.log" 2>&1
-      - name: Build Debian, AOT and unsigned HarmonyOS package
+      - name: Build Debian and pure Kernarium HarmonyOS package
         if: inputs.phone_hap
-        env:
-          HARMOSAIL_DEBIAN_AOT: ${{ inputs.debian_aot && '1' || '0' }}
         run: scripts/ci-phone-hap.sh >"$RUNNER_TEMP/private/phone.log" 2>&1
       - name: Encrypt SDK and HAP for local signing
         if: ${{ success() && env.RECIPIENT != '' }}
