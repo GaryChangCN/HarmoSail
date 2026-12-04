@@ -74,6 +74,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() && env.RECIPIENT != '' }}
         with:
-          name: arm64-correctness-sealed
+          name: arm64-correctness-${{ matrix.engine }}-sealed
           path: ${{ runner.temp }}/differential.cms
           retention-days: 1
