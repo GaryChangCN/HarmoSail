@@ -25,7 +25,7 @@ HarmoSail 的精简桌面运行在 Debian 用户态。`native/desktop/shell.c` �
 
 终端滚动区域也可以绘制到窗口底边。命令输入栏和快捷键单独放在安全区内，末尾提示符按输入栏实测高度和底部避让区留出空间。翻阅较早的输出时，文字可以从输入栏后方滚过手势区。
 
-在支持画中画的手机上，用户可在「图形显示」中手动开启系统小窗。HarmoSail 把同一份 Virtio 扫描输出交给 XComponent 的 NativeWindow。生产线程按实际分配的缓冲区尺寸和行跨度缩放 BGRA 像素，静止时每秒重画一次，以应对窗口转移时系统重建缓冲区。画中画存续期间保持 Linux 运行。结束小窗时释放生产线程；主应用仍在后台时，自动申请系统后台运行时间。[HarmonyOS 画中画接口](https://developer.huawei.com/consumer/cn/doc/harmonyOS-guides/pipwindow-xcomponent/)
+在支持画中画的手机上，窗口化跟随开启时的视图。终端通过自定义画中画组件显示所选 PTY 的实时输出，不绑定来宾 GPU 表面，也不启动 Weston；输入需返回主应用。桌面窗口化把同一份 Virtio 扫描输出交给 XComponent 的 NativeWindow。生产线程按实际分配的缓冲区尺寸和行跨度缩放 BGRA 像素，静止时每秒重画一次，以应对窗口转移时系统重建缓冲区。画中画存续期间不主动挂起 Linux，持续执行仍由系统调度。结束桌面小窗时释放生产线程；主应用仍在后台时，自动申请系统后台运行时间。[HarmonyOS 画中画接口](https://developer.huawei.com/consumer/cn/doc/harmonyOS-guides/pipwindow-xcomponent/)
 
 图形设备按原有分配规则统计三个独立的额度。2D 资源按宿主像素数组的字节数计入 128 MiB 预算。Virgl 上限为 256 MiB；已识别的 8 位 RGBA 和打包的 10 位 RGB 格式按每像素 4 字节计费，未知格式保留保守估算，并计入层数和采样数。折叠切屏期间允许新旧尺寸缓冲区在额度内重叠存活，不能把 10 位通道误算成每像素 16 字节。Venus 共享对象按映射对齐后的长度计入 128 MiB 共享区。创建和释放操作更新快照，界面同时显示已返回「内存不足」的资源请求次数。旧版设备库缺少该接口时，终端继续提供已有的 CPU 和画面统计。
 

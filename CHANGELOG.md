@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add public-key SSH access and per-session Linux desktop screenshot permission switches in Settings, plus a GitHub Issues feedback entry and a compact back control.
+- Open terminal window mode with the selected terminal's live output without starting the desktop. Return to the app for terminal input; desktop window mode continues showing the Linux desktop.
+- Discover standard `.desktop` applications, show their names and icons, launch them using GIO, and refresh the desktop when entries change.
 - Make the complete Kernarium ARM64 userspace engine the sole development backend. Keep native UML and Debian; remove the mixed-backend selector and libraries. AOT is not enabled in this backend.
 - Reduce waiting for ordinary Node CLI startup, npm package installation and DSH Web startup. Commands and packages remain unmodified; cold starts and broader compatibility remain areas for improvement.
 - Default new appearance settings to the existing Blue palette. Match the website to that palette, retain the black-background app icon, and use transparent black/white sail marks on light/dark surfaces.
