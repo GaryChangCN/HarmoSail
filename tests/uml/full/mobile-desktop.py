@@ -80,7 +80,7 @@ with subprocess.Popen([str(Path(a.runner).resolve()),str(Path(a.library).resolve
             command('for i in $(seq 1 180); do test -S /run/user/$(id -u)/harmosail-wayland && break; sleep 1; done; test -S /run/user/$(id -u)/harmosail-wayland && echo HS_WAYLAND_READY',rb'^HS_WAYLAND_READY$',300)
             command('for i in $(seq 1 90); do pgrep -f "^/run/harmosail/harmosail-desktop$" >/tmp/desktop-pids && break; sleep 1; done; test -s /tmp/desktop-pids && echo HS_LINUX_DESKTOP',rb'^HS_LINUX_DESKTOP$',180)
             home_frame=capture('linux-home')
-            event('tap '+str(round(72/640*32767))+' '+str(round(296/480*32767)))
+            event('tap '+str(round(130/640*32767))+' '+str(round(434/480*32767)))
             command('for i in $(seq 1 90); do pgrep -x foot > /tmp/foot-pids && break; sleep 1; done; test -s /tmp/foot-pids && echo HS_FOOT_READY',rb'^HS_FOOT_READY$',180)
             command('grep -q /run/harmosail/drm-backend.so /proc/$(pgrep -x weston)/maps && echo HS_UPDATED_BACKEND',rb'^HS_UPDATED_BACKEND$')
             baseline=capture('application',home_frame,terminal_content=True)

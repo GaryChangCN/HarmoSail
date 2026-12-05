@@ -57,3 +57,5 @@ on distributing the combined kernel and application binaries.
 The HarmoSail Linux desktop client is GPL-2.0-only. Its Weston shell adaptation is provided as `third_party/weston/mobile-shell.patch` under the upstream Weston license; the original Weston copyright notices remain included. It uses Wayland, EGL/OpenGL ES, Cairo and Pango from Debian (Cairo/Pango rasterize cached text textures), with their corresponding package notices in `/usr/share/doc`.
 
 Weston 的 `capture-permission.patch` 使用上游截图授权接口检查宿主控制的授权状态，不启用通用调试协议。OpenSSH 服务端来自 Debian 签名软件源，许可证随系统保存在 `/usr/share/doc/openssh-server/copyright`；发行镜像不包含 SSH 主机私钥或用户公钥。
+
+应用入口使用 Debian 的 GLib/GIO DesktopAppInfo 与 GTK 图标主题 API，图标由 GdkPixbuf（含 librsvg 的 SVG 加载器）解码并缓存为 GPU 纹理；`Terminal=true` 通过 Debian 的 xdg-terminal-exec 选择终端。对应许可证随 Debian 软件包提供。

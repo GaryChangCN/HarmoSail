@@ -9,6 +9,8 @@
 #include <wayland-egl.h>
 #include <cairo.h>
 #include <pango/pangocairo.h>
+#include <gdk-pixbuf/gdk-pixbuf.h>
+#include <sys/stat.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -168,6 +170,46 @@ void gpu_text(const char *value,float x,float y,int size,int max_width,uint32_t 
     const GLfloat vertices[]={x,y,0,0,x+w,y,1,0,x,y+h,0,1,x+w,y+h,1,1};
     uniforms(text_program,color);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,entry->texture);
     glUniform1i(glGetUniformLocation(text_program,"glyph"),0);quad(vertices);
+}
+/* Decode each small application icon once per size/file revision; keep desktop
+ * composition on the GPU. Missing or unsupported icons use the shell fallback. */
+int gpu_image(const char *path,float x,float y,float size) {
+    struct image_entry { char *path; int pixels; time_t modified; long ns; GLuint texture; unsigned long used; };
+    static struct image_entry images[128];
+    static GLuint image_program;
+    struct stat st;
+    if(!path||stat(path,&st)||!S_ISREG(st.st_mode)||st.st_size>8*1024*1024)return 0;
+    int pixels=(int)(size*render_scale);if(pixels<1||pixels>512)return 0;
+    struct image_entry *entry=NULL,*oldest=&images[0];
+    for(int i=0;i<128;i++) {
+        if(images[i].path&&images[i].pixels==pixels&&images[i].modified==st.st_mtime&&images[i].ns==st.st_mtim.tv_nsec&&!strcmp(images[i].path,path)){entry=&images[i];break;}
+        if(images[i].used<oldest->used)oldest=&images[i];
+    }
+    if(!entry) {
+        GdkPixbuf *source=gdk_pixbuf_new_from_file_at_scale(path,pixels,pixels,TRUE,NULL);if(!source)return 0;
+        int w=gdk_pixbuf_get_width(source),h=gdk_pixbuf_get_height(source),channels=gdk_pixbuf_get_n_channels(source),stride=gdk_pixbuf_get_rowstride(source);
+        if(w<1||h<1||w>pixels||h>pixels||(channels!=3&&channels!=4)){g_object_unref(source);return 0;}
+        const unsigned char *input=gdk_pixbuf_read_pixels(source);
+        unsigned char *rgba=calloc((size_t)pixels*pixels,4);if(!rgba){g_object_unref(source);return 0;}
+        for(int row=0;row<h;row++)for(int col=0;col<w;col++) {
+            const unsigned char *a=input+row*stride+col*channels;
+            unsigned char *b=rgba+(((row+(pixels-h)/2)*pixels)+col+(pixels-w)/2)*4;
+            unsigned alpha=channels==4?a[3]:255;
+            b[0]=a[0]*alpha/255;b[1]=a[1]*alpha/255;b[2]=a[2]*alpha/255;b[3]=alpha;
+        }
+        entry=oldest;free(entry->path);if(entry->texture)glDeleteTextures(1,&entry->texture);
+        entry->path=strdup(path);entry->pixels=pixels;entry->modified=st.st_mtime;entry->ns=st.st_mtim.tv_nsec;
+        glGenTextures(1,&entry->texture);glBindTexture(GL_TEXTURE_2D,entry->texture);glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,pixels,pixels,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+        free(rgba);g_object_unref(source);
+    }
+    entry->used=++stamp;
+    if(!image_program)image_program=program("precision highp float; varying vec2 uv; uniform sampler2D icon; void main(){gl_FragColor=texture2D(icon,uv);}");
+    const GLfloat vertices[]={x,y,0,0,x+size,y,1,0,x,y+size,0,1,x+size,y+size,1,1};
+    uniforms(image_program,0xffffff);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,entry->texture);
+    glUniform1i(glGetUniformLocation(image_program,"icon"),0);quad(vertices);return 1;
 }
 void gpu_clip(int x,int y,int w,int h) {
     glEnable(GL_SCISSOR_TEST);glScissor(x*render_scale,(height-y-h)*render_scale,w*render_scale,h*render_scale);

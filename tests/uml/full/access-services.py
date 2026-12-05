@@ -53,9 +53,16 @@ def verify(command, control, scratch):
     command("python3 -c 'from ssh_service import SshService; SshService.apply(False, \"\")' && echo HS_SSH_STOPPED", rb'^HS_SSH_STOPPED$')
     host_control('ssh 0')
     port_closed()
+    fixture = '[Desktop Entry]\nType=Application\nName=000 HarmoSail Fixture\nExec=/bin/sh -c "printf launched > /tmp/hs-launch-result; exec mousepad /tmp/hs-launch-note"\nIcon=accessories-text-editor\nTerminal=false\n'
+    encoded_fixture = base64.b64encode(fixture.encode()).decode()
+    command('mkdir -p ~/.local/share/applications; printf %s ' + shlex.quote(encoded_fixture) + ' | base64 -d > ~/.local/share/applications/harmosail-fixture.desktop; printf sample > /tmp/hs-launch-note; echo HS_ENTRY_REGISTERED', rb'^HS_ENTRY_REGISTERED$')
+    host_control('mode 640 480')
     host_control('desktop')
     command('/run/harmosail/start-app desktop >/tmp/desktop-start.log 2>&1 & sleep 2; echo HS_DESKTOP_REQUESTED', rb'^HS_DESKTOP_REQUESTED$')
     command('for i in $(seq 1 60); do test -S /run/user/1000/harmosail-wayland && break; sleep 1; done; test -S /run/user/1000/harmosail-wayland && echo HS_WAYLAND_READY', rb'^HS_WAYLAND_READY$')
+    command('for i in $(seq 1 90); do test -s /run/user/1000/harmosail-desktop-renderer && break; sleep 1; done; test -s /run/user/1000/harmosail-desktop-renderer && echo HS_DESKTOP_PAINTED', rb'^HS_DESKTOP_PAINTED$')
+    host_control('tap '+str(round(180/640*32767))+' '+str(round(52/480*32767)))
+    command('for i in $(seq 1 30); do test -s /tmp/hs-launch-result && pgrep -x mousepad >/dev/null && break; sleep 1; done; test -s /tmp/hs-launch-result && pgrep -x mousepad >/dev/null && echo HS_DESKTOP_ENTRY_LAUNCHED', rb'^HS_DESKTOP_ENTRY_LAUNCHED$')
     shot = 'timeout 60 env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=harmosail-wayland weston-screenshooter -f /tmp/hs-capture.png >/tmp/hs-capture.log 2>&1'
     command(shot+'; test $? -ne 0 && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_DENIED', rb'^HS_CAPTURE_DENIED$')
     host_control('capture 1')

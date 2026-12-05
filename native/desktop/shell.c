@@ -22,6 +22,7 @@
 #include "shell-protocol.h"
 #include "xdg-shell-protocol.h"
 #include "renderer.h"
+#include "apps.h"
 
 struct view {
     struct wl_surface *surface;
@@ -49,10 +50,10 @@ static int overview, task_request, pending_launch=-1, file_maximized, file_resto
 static struct task tasks[64], pending_tasks[64];
 static struct item files[8192];
 static int file_count, show_hidden;
-static float scroll, task_scroll;
+static float scroll, task_scroll, app_scroll;
+static char pending_app[512], app_notice[160];
 static char folder[PATH_MAX], notice[128];
 static const uint32_t ink=0x26313d, muted=0x75818d, accent=0x456d9d;
-static const char *labels[]={"Files", "Text Editor", "Terminal"};
 static const char *programs[]={NULL, "mousepad", "foot"};
 static const char *app_ids[]={"org.harmosail.Files", "mousepad", "foot"};
 static void draw(struct view *v);
@@ -99,21 +100,32 @@ static void spawn(int index,const char *path) {
         harmosail_desktop_shell_activate_window(shell,tasks[i].id);return;
     }
     if(index==0){open_files();return;}
-    pid_t pid=fork();
-    if(pid==0) {
-        close(wl_display_get_fd(display));unsetenv("WAYLAND_SOCKET");
-        setenv("WAYLAND_DISPLAY","harmosail-wayland",1);
-        setenv("GDK_BACKEND","wayland",1);setenv("QT_QPA_PLATFORM","wayland",1);
-        if(path)execlp(programs[index],programs[index],path,NULL);
-        else execlp(programs[index],programs[index],NULL);
-        _exit(127);
+    char *args[]={(char *)programs[index],(char *)path,NULL};
+    char **env=g_get_environ();
+    env=g_environ_unsetenv(env,"WAYLAND_SOCKET");
+    env=g_environ_setenv(env,"WAYLAND_DISPLAY","harmosail-wayland",TRUE);
+    env=g_environ_setenv(env,"GDK_BACKEND","wayland",TRUE);
+    env=g_environ_setenv(env,"QT_QPA_PLATFORM","wayland",TRUE);
+    GError *error=NULL;
+    if(!g_spawn_async(NULL,args,env,G_SPAWN_SEARCH_PATH,NULL,NULL,NULL,&error)) {
+        snprintf(app_notice,sizeof(app_notice),"Unable to open application");g_clear_error(&error);draw(&home);
     }
+    g_strfreev(env);
 }
 static void desktop(void) {
     overview=0;harmosail_desktop_shell_show_home(shell);draw(&home);draw(&panel);
 }
 static void launch(int index) {
     overview=0;draw(&home);pending_launch=index;refresh_tasks();
+}
+static int app_columns(void) { return (home.width-32)/112>0?(home.width-32)/112:1; }
+static float app_max_scroll(void) {
+    int rows=(apps_count()+1+app_columns()-1)/app_columns();
+    return fmaxf(0,rows*112-(home.height-112));
+}
+static void launch_entry(const char *id) {
+    snprintf(pending_app,sizeof(pending_app),"%s",id);app_notice[0]=0;
+    overview=0;draw(&home);refresh_tasks();
 }
 static int sidebar(void) { return browser.width>=760?176:0; }
 static int list_top(void) { return 104; }
@@ -122,6 +134,8 @@ static void scroll_list(struct view *v,float amount) {
     if(v==&browser) {
         float maximum=fmaxf(0,file_count*56-list_height());
         scroll=fmaxf(0,fminf(maximum,scroll+amount));draw(&browser);
+    } else if(v==&home&&!overview) {
+        app_scroll=fmaxf(0,fminf(app_max_scroll(),app_scroll+amount));draw(&home);
     } else if(v==&home&&overview) {
         float maximum=fmaxf(0,task_count*64-(home.height-180));
         task_scroll=fmaxf(0,fminf(maximum,task_scroll+amount));draw(&home);
@@ -184,11 +198,24 @@ static void render_browser(struct view *v) {
 }
 static void render_desktop(struct view *v) {
     gpu_wallpaper();
-    for(int i=0;i<3;i++) {
-        float x=28,y=32+i*118;
-        app_icon(i,x+16,y,56);
-        gpu_text(labels[i],x+1,y+67,14,100,0x203446,1);
-        gpu_text(labels[i],x,y+66,14,100,0xffffff,1);
+    int columns=app_columns();
+    gpu_clip(0,16,v->width,v->height>112?v->height-112:1);
+    for(int i=0;i<=apps_count();i++) {
+        float x=16+(i%columns)*112,y=24+(i/columns)*112-app_scroll;
+        if(y+96<16||y>v->height-96)continue;
+        const struct desktop_app *app=i?apps_get(i-1):NULL;
+        const char *label=app?app->name:"Files";
+        if(!app)app_icon(0,x+24,y,56);
+        else if(!gpu_image(app->icon,x+24,y,56)) {
+            gpu_rect(x+24,y,56,56,13,accent);icon(3,x+36,y+12,32,0xffffff);
+        }
+        gpu_text(label,x+1,y+67,14,104,0x203446,1);
+        gpu_text(label,x,y+66,14,104,0xffffff,1);
+    }
+    gpu_unclip();
+    if(app_notice[0]) {
+        gpu_rect(12,v->height-106,v->width-24,30,8,0x253644);
+        gpu_text(app_notice,20,v->height-99,13,v->width-40,0xffffff,0);
     }
     if(!overview)return;
     float width=fminf(v->width-32,560),left=(v->width-width)/2,top=24;
@@ -244,7 +271,15 @@ static void hit(struct view *v,double x,double y) {
         else launch(i==1?0:i==2?2:1);return;
     }
     if(v==&home) {
-        if(!overview){int i=(int)((y-24)/118);if(x>=20&&x<136&&y>=24&&i<3)launch(i);return;}
+        if(!overview){
+            if(x<16||y<16||y>=v->height-96||y+app_scroll<24)return;
+            int col=(int)((x-16)/112),row=(int)((y-24+app_scroll)/112);
+            if(col>=app_columns())return;
+            int i=row*app_columns()+col;
+            if(i==0)launch(0);
+            else {const struct desktop_app *app=apps_get(i-1);if(app)launch_entry(app->id);}
+            return;
+        }
         float w=fminf(v->width-32,560),left=(v->width-w)/2;
         if(x<left||x>=left+w||y<24||(y<78&&x>left+w-58)){overview=0;draw(&home);draw(&panel);return;}
         if(y<82)return;int i=(int)((y-82+task_scroll)/64);if(i>=task_count)return;
@@ -290,6 +325,20 @@ static void windows_done(void *d,struct harmosail_desktop_shell *s) {
     task_count=pending_count;memcpy(tasks,pending_tasks,task_count*sizeof(*tasks));pending_count=0;task_request=0;
     if(changed){if(overview)draw(&home);draw(&panel);}
     if(pending_launch>=0){int i=pending_launch;pending_launch=-1;spawn(i,NULL);}
+    if(pending_app[0]) {
+        const struct desktop_app *app=apps_find(pending_app);int activated=0;
+        for(int i=0;i<task_count;i++)if(apps_matches(app,tasks[i].app)) {
+            harmosail_desktop_shell_activate_window(shell,tasks[i].id);activated=1;break;
+        }
+        if(!activated) {
+            GError *error=NULL;
+            if(!apps_launch(pending_app,&error)) {
+                snprintf(app_notice,sizeof(app_notice),"Unable to open application; check its desktop entry");
+                g_clear_error(&error);draw(&home);
+            }
+        }
+        pending_app[0]=0;
+    }
 }
 static void got_window_state(void *d,struct harmosail_desktop_shell *s,uint32_t id,uint32_t maximized) { for(int i=0;i<pending_count;i++)if(pending_tasks[i].id==id)pending_tasks[i].maximized=maximized; }
 static const struct harmosail_desktop_shell_listener shell_listener={configure,prepare_lock,grab,got_window,windows_done,got_window_state};
@@ -405,7 +454,7 @@ int main(void) {
             diagnostic_fd=open(path,O_WRONLY|O_CREAT|O_APPEND|O_CLOEXEC,0600);
         if(diagnostic_fd>=0){struct sigaction action={0};action.sa_sigaction=diagnostic_fault;action.sa_flags=SA_SIGINFO;sigemptyset(&action.sa_mask);sigaction(SIGSEGV,&action,NULL);}
     }
-    signal(SIGCHLD,SIG_IGN);display=wl_display_connect(NULL);if(!display)return 1;
+    signal(SIGCHLD,SIG_IGN);apps_init();display=wl_display_connect(NULL);if(!display)return 1;
     struct wl_registry *registry=wl_display_get_registry(display);wl_registry_add_listener(registry,&registry_listener,NULL);wl_display_roundtrip(display);
     if(!compositor||!shm||!shell||!output||!wm)return 2;
     if(!gpu_init(display)){fprintf(stderr,"Desktop EGL initialization failed\n");return 2;}
@@ -428,7 +477,9 @@ int main(void) {
         if(wl_display_dispatch_pending(display)<0)break;
         time_t now=time(NULL);
         if(now/60!=last_minute){last_minute=now/60;draw(&panel);}
-        if(now-last_poll>=2){last_poll=now;refresh_tasks();}
+        if(now-last_poll>=2){last_poll=now;refresh_tasks();
+            if(apps_poll()){app_scroll=fminf(app_scroll,app_max_scroll());draw(&home);}
+        }
     }
     return 0;
 }

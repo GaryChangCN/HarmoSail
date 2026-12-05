@@ -124,3 +124,35 @@ the Linux desktop; terminal mode shows live output from the selected PTY without
 starting Weston. Return to the app to type, or use the HarmonyOS system floating
 window for the full interactive application. Window visibility does not guarantee
 unlimited background execution.
+
+## Adding applications to the desktop
+
+The desktop discovers standard `.desktop` application entries under
+`~/.local/share/applications/` and the system XDG application directories.
+Entries refresh automatically while the desktop is running. User entries take
+precedence over system entries with the same desktop-file ID. GIO handles
+localized names, `Exec` argument expansion, `Path`, `TryExec`, `Hidden`,
+`NoDisplay`, `OnlyShowIn` and `NotShowIn`. Icons may use theme names or absolute
+image paths; missing icons use a generic application symbol. The app grid scrolls
+when entries exceed the available screen height. `Terminal=true` applications
+use the configured terminal launcher (foot by default).
+
+For example, save `~/.local/share/applications/my-calculator.desktop`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=My Calculator
+Name[zh_CN]=我的计算器
+Exec=python3 /home/debian/calculator/main.py
+Path=/home/debian/calculator
+Icon=accessories-calculator
+Terminal=false
+```
+
+Create the application directory and install its runtime dependencies first.
+Use absolute paths: desktop entries do not expand `~` or shell variables.
+Scanning an entry never executes it; clicking its icon launches it. An explicit
+shell command in `Exec` is still a command chosen by the application's author.
+This registers ordinary Linux GUI applications; an HTML/React app still needs a
+browser or an installed Web runtime to display a window.

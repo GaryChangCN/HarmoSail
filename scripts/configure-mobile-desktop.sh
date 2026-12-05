@@ -7,7 +7,9 @@ packages=$(cat "$repo/kernel/uml/rootfs/plasma/cli-packages")
 # New images contain a compositor and ordinary apps, no KDE desktop shell.
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     $packages python3 weston xwayland foot mousepad thunar sudo fonts-dejavu-core fonts-noto-cjk \
-    adwaita-icon-theme libgl1-mesa-dri dbus-user-session dbus-x11
+    adwaita-icon-theme librsvg2-common xdg-terminal-exec libgl1-mesa-dri dbus-user-session dbus-x11
+install -d "$root/etc/xdg"
+printf 'foot.desktop\n' > "$root/etc/xdg/xdg-terminals.list"
 # SSH is only started by the explicit application switch, never at guest boot.
 mkdir -p "$root/etc/systemd/system"
 ln -sf /dev/null "$root/etc/systemd/system/ssh.service"
