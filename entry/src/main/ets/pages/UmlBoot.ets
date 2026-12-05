@@ -67,6 +67,7 @@ struct UmlBoot {
   @State sshKey: string = '';
   @State sshCommands: string = '';
   @State sshFingerprint: string = '';
+  private sshForwardError: string = '';
   @State terminalPipRequested: boolean = false;
   @State terminalPipText: string = '';
   @State terminalPipName: string = '';
@@ -83,18 +84,21 @@ struct UmlBoot {
       return;
     }
     this.sshBusy = true;
+    this.sshEnabled = enabled;
+    this.sshForwardError = '';
     this.sshMessage = '';
     this.sessions.setSsh(enabled, this.sshKey.trim());
   }
 
   private sshChanged(state: SshState): void {
     this.sshBusy = state.busy;
-    this.sshMessage = state.message;
+    this.sshMessage = state.message || this.sshForwardError;
     this.sshFingerprint = state.fingerprint;
     if (state.busy) return;
     if (state.enabled && !state.message) {
       if (!guest.terminalSetSshForward(true)) {
-        this.sshMessage = '无法开放 2222 端口，正在关闭 SSH 服务';
+        this.sshForwardError = '无法开放 2222 端口，SSH 已取消开启，请检查端口占用';
+        this.sshMessage = this.sshForwardError;
         this.sshBusy = true;
         this.sessions.setSsh(false, '');
         return;
@@ -1200,7 +1204,7 @@ struct UmlBoot {
       Row() {
         Text(this.sshBusy ? '正在切换…' : '允许 SSH 连接').fontColor(this.palette.foreground).layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.sshEnabled }).id('settings-ssh')
-          .selectedColor(this.palette.accent).enabled(this.terminalsReady && !this.sshBusy)
+          .selectedColor(this.palette.accent).enabled(this.terminalsReady && !this.sshBusy && (this.sshEnabled || this.sshKey.trim().length > 0))
           .onChange((enabled: boolean) => { if (enabled !== this.sshEnabled) this.changeSsh(enabled); })
       }.width('100%')
       if (this.sshMessage) this.menuText(this.sshMessage)

@@ -29,10 +29,13 @@ class TerminalPreviewController extends NodeController {
   makeNode(context: UIContext): FrameNode | null {
     this.node = new BuilderNode<[Preview]>(context);
     this.node.build(wrapBuilder(terminalPreview), this.value);
+    this.refresh(this.value);
     return this.node.getFrameNode();
   }
   refresh(value: Preview): void {
-    this.value = value; this.node?.update(value);
+    this.value = value;
+    if (!this.node) return;
+    this.node.update(value);
     if (this.scrollTimer >= 0) clearTimeout(this.scrollTimer);
     this.scrollTimer = setTimeout(() => { this.scrollTimer = -1; this.scroller.scrollEdge(Edge.Bottom); }, 0);
   }
