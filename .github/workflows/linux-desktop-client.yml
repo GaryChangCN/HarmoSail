@@ -2,7 +2,7 @@ name: Compile Linux desktop GPU client
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/linux-desktop-client.yml, native/desktop/**]
+    paths: [.github/workflows/linux-desktop-client.yml, native/desktop/**, tests/desktop-apps.c, tests/desktop-apps.py]
   workflow_dispatch:
 permissions:
   contents: read

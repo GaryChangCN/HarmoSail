@@ -25,7 +25,8 @@ key = root/'authorized_keys'
 key.write_text(request['key'] + '\n')
 key.chmod(0o644)
 run(['ssh-keygen', '-l', '-f', str(key)])
-run(['ssh-keygen', '-A'])
+if not pathlib.Path('/etc/ssh/ssh_host_ed25519_key').exists():
+    run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', '/etc/ssh/ssh_host_ed25519_key'])
 pathlib.Path('/run/sshd').mkdir(mode=0o755, exist_ok=True)
 config = root/'sshd_config'
 config.write_text(''' + repr('''Port 22
