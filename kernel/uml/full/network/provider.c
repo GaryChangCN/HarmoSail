@@ -16,6 +16,7 @@
 #define API __attribute__((visibility("default")))
 static pthread_mutex_t net_lock = PTHREAD_MUTEX_INITIALIZER;
 static Slirp *nat;
+static int ssh_forwarded;
 static int channel[2] = {-1, -1};
 static struct pollfd *fds;
 static size_t used, capacity;
@@ -86,6 +87,7 @@ API void harmosail_net_poll(void)
 static void close_locked(void)
 {
 	if (nat) slirp_cleanup(nat);
+	ssh_forwarded = 0;
 	nat = NULL;
 	for (int i = 0; i < 2; ++i) {
 		if (channel[i] >= 0) close(channel[i]);
@@ -150,4 +152,21 @@ API int darwin_uml_net_write(const void *buffer, unsigned long len)
 	if (nat) slirp_input(nat, buffer, len);
 	pthread_mutex_unlock(&net_lock);
 	return result;
+}
+
+/* Opt-in LAN SSH listener; separate from the loopback-only browser port. */
+API int harmosail_ssh_forward(int enabled)
+{
+    pthread_mutex_lock(&net_lock);
+    int result = 0;
+    struct in_addr host = { .s_addr = htonl(INADDR_ANY) }, guest;
+    inet_pton(AF_INET, "10.0.2.15", &guest);
+    if (!nat) result = -1;
+    else if (!!enabled != ssh_forwarded) {
+        result = enabled ? slirp_add_hostfwd(nat, 0, host, 2222, guest, 22)
+                         : slirp_remove_hostfwd(nat, 0, host, 2222);
+        if (!result) ssh_forwarded = !!enabled;
+    }
+    pthread_mutex_unlock(&net_lock);
+    return result;
 }

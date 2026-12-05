@@ -103,6 +103,8 @@ int (*receiverPower)() = nullptr;
 void (*receiverClear)() = nullptr;
 void (*receiverReport)(double, double, double, int64_t, bool) = nullptr;
 bool (*microphoneEnable)(bool) = nullptr;
+void (*captureAllowed)(int) = nullptr;
+int (*sshForward)(int) = nullptr;
 std::atomic<unsigned> ramLimit{0}, cpuLimit{0};
 std::atomic<bool> rootGrowthAvailable{false};
 std::atomic<bool> starterAvailable{false};
@@ -179,6 +181,9 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
             receiverPower = reinterpret_cast<decltype(receiverPower)>(dlsym(lib, "harmosail_gnss_power"));
             receiverClear = reinterpret_cast<decltype(receiverClear)>(dlsym(lib, "harmosail_gnss_clear"));
             receiverReport = reinterpret_cast<decltype(receiverReport)>(dlsym(lib, "harmosail_gnss_report"));
+            captureAllowed = reinterpret_cast<decltype(captureAllowed)>(dlsym(lib, "harmosail_set_capture_allowed"));
+            sshForward = reinterpret_cast<decltype(sshForward)>(dlsym(lib, "harmosail_ssh_forward"));
+            if (captureAllowed) captureAllowed(0);
             microphoneEnable = reinterpret_cast<decltype(microphoneEnable)>(dlsym(lib, "harmosail_microphone_enable"));
             touchEvent = reinterpret_cast<TouchEvent>(dlsym(lib, "harmosail_touch_event"));
             readDimensions = reinterpret_cast<decltype(readDimensions)>(dlsym(lib, "harmosail_display_dimensions"));
@@ -264,6 +269,8 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
         mouseEvent = nullptr;
         if (microphoneEnable) microphoneEnable(false);
         microphoneEnable = nullptr;
+        captureAllowed = nullptr;
+        sshForward = nullptr;
         receiverPower = nullptr;
         receiverClear = nullptr;
         receiverReport = nullptr;
@@ -409,6 +416,16 @@ bool canMicrophone() {
 bool setMicrophone(bool enabled) {
     std::lock_guard<std::mutex> lock(displayMutex);
     return microphoneEnable && microphoneEnable(enabled);
+}
+bool setCaptureAllowed(bool enabled) {
+    std::lock_guard<std::mutex> lock(displayMutex);
+    if (!captureAllowed) return false;
+    captureAllowed(enabled);
+    return true;
+}
+bool setSshForward(bool enabled) {
+    std::lock_guard<std::mutex> lock(displayMutex);
+    return sshForward && sshForward(enabled) == 0;
 }
 bool sendContextClick(unsigned x, unsigned y) {
     std::lock_guard<std::mutex> lock(displayMutex);

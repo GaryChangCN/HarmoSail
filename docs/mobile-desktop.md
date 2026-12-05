@@ -100,3 +100,27 @@ Plasma screenshots and measurements do not validate the replacement desktop.
 
 Harness 只预装官方 CLI，由用户在终端启动，通过手机浏览器访问；不嵌入 WebView。
 云端验收与真机验收分开，触控、输入法和实际折叠切换不能只由云端结果代替。
+
+## Remote access and desktop capture
+
+Settings → Network provides an opt-in SSH service. Paste the connecting machine's
+OpenSSH public key, then enable SSH. The application opens IPv4 TCP port 2222 on
+the phone and forwards it to Debian port 22. Use the displayed `ssh -p 2222`
+command from a reachable network. Authentication is public-key only as `debian`;
+root and password login are disabled. Disabling the switch stops the dedicated
+service and its connections and removes the listener. SSH defaults to off at
+Linux startup. Host keys are generated in the writable guest on first use, never
+included in the distributed image. Existing older system images need
+`sudo apt install openssh-server` before using the switch.
+
+Settings → Permissions controls Linux desktop capture for the current Debian
+user, including `weston-screenshooter` and DSH. Weston checks a host-controlled,
+read-only proc flag for every new capture request. Capture defaults to off;
+revoking it does not delete previously captured files. This enables neither the
+Weston debug protocol nor capture of other HarmonyOS applications.
+
+Application window mode follows the view where it is opened: desktop mode shows
+the Linux desktop; terminal mode shows live output from the selected PTY without
+starting Weston. Return to the app to type, or use the HarmonyOS system floating
+window for the full interactive application. Window visibility does not guarantee
+unlimited background execution.

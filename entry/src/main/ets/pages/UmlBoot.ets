@@ -1,6 +1,8 @@
+import { common } from '@kit.AbilityKit';
+import { TerminalPictureInPicture } from '../components/TerminalPictureInPicture';
 import { AppearanceSettings } from '../components/AppearanceSettings';
 import { AppPalette, makePalette } from '../theme/Appearance';
-import { TerminalSessions, TerminalSession, DesktopState, LinuxInfo } from '../input/TerminalSessions';
+import { TerminalSessions, TerminalSession, DesktopState, LinuxInfo, SshState } from '../input/TerminalSessions';
 import { SettingsAbout } from '../components/SettingsAbout';
 import { TerminalLine, splitTerminalLine } from '../input/TerminalLine';
 import { DesktopSurface } from '../components/DesktopSurface';
@@ -58,6 +60,83 @@ struct UmlBoot {
   @State mobileDesktop: boolean = false;
   @StorageLink('desktopPreparation') desktopPreparation: string = '';
   @State settings: boolean = false;
+  @State captureAllowed: boolean = false;
+  @State sshEnabled: boolean = false;
+  @State sshBusy: boolean = false;
+  @State sshMessage: string = '';
+  @State sshKey: string = '';
+  @State sshCommands: string = '';
+  @State terminalPipRequested: boolean = false;
+  @State terminalPipText: string = '';
+  @State terminalPipName: string = '';
+  private terminalPipId: string = '';
+
+  private changeSsh(enabled: boolean): void {
+    if (this.sshBusy || !this.sessions.ready) return;
+    if (enabled && !this.sshKey.trim()) {
+      this.sshMessage = '请先粘贴连接设备的 SSH 公钥';
+      return;
+    }
+    if (!enabled && !guest.terminalSetSshForward(false)) {
+      this.sshMessage = '无法关闭 SSH 入口，请重试';
+      return;
+    }
+    this.sshBusy = true;
+    this.sshMessage = '';
+    this.sessions.setSsh(enabled, this.sshKey.trim());
+  }
+
+  private sshChanged(state: SshState): void {
+    this.sshBusy = state.busy;
+    this.sshMessage = state.message;
+    if (state.busy) return;
+    if (state.enabled && !state.message) {
+      if (!guest.terminalSetSshForward(true)) {
+        this.sshMessage = '无法开放 2222 端口，正在关闭 SSH 服务';
+        this.sshBusy = true;
+        this.sessions.setSsh(false, '');
+        return;
+      }
+      this.sshCommands = guest.terminalSshAddresses();
+      this.sshEnabled = true;
+    } else if (!state.enabled) {
+      guest.terminalSetSshForward(false);
+      this.sshEnabled = false;
+    }
+  }
+
+  private openFeedback(): void {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    context.openLink('https://github.com/GaryChangCN/HarmoSail/issues').catch(() => {
+      this.getUIContext().getPromptAction().showToast({ message: '无法打开 GitHub，请稍后重试' });
+    });
+  }
+
+  private toggleWindow(): void {
+    if (this.pipRequested || this.terminalPipRequested) {
+      this.pipRequested = false; this.terminalPipRequested = false;
+      return;
+    }
+    this.settings = false;
+    this.ime.setVisible(false);
+    if (this.showDisplay) { this.pipRequested = true; }
+    else {
+      this.terminalPipId = this.sessions.activeId;
+      this.terminalPipRequested = true;
+      this.updateTerminalPip();
+    }
+  }
+
+  private updateTerminalPip(): void {
+    if (!this.terminalPipRequested) return;
+    const session = this.sessions.sessions.find((item: TerminalSession) => item.id === this.terminalPipId);
+    if (!session) { this.terminalPipRequested = false; return; }
+    this.terminalPipName = session.name + (session.exited ? ' · 已退出' : '');
+    this.terminalPipText = (session.line.history.map((run: TerminalRun) => run.text).join('') +
+      (session.line.hasHistory ? '\n' : '') + session.line.line.map((run: TerminalRun) => run.text).join(''))
+      .split('\n').slice(-24).join('\n');
+  }
+
   @State linuxInfo: LinuxInfo | undefined = undefined;
   @State diskBytes: number = 0;
   @State hostFreeBytes: number = 0;
@@ -190,6 +269,7 @@ struct UmlBoot {
   @State private terminalSafeHeight: number = 0;
 
   private updateTerminals(): void {
+    this.updateTerminalPip();
     const selected = this.sessions.active();
     if (this.currentTerminal !== this.sessions.activeId) {
       const previous = this.sessions.sessions.find((item: TerminalSession) => item.id === this.currentTerminal);
@@ -807,6 +887,8 @@ struct UmlBoot {
     }
     this.status = this.active ? (this.sessions.started && !this.sessions.ready ? '准备终端' : '运行中') : '已退出';
     if (!this.active && this.timer >= 0) {
+      this.captureAllowed = false; this.sshEnabled = false; this.sshBusy = false;
+      this.terminalPipRequested = false;
       this.pipRequested = false;
       cancelLinuxBackground();
       clearInterval(this.timer);
@@ -918,7 +1000,7 @@ struct UmlBoot {
         if (this.showDisplay && this.linuxSession && this.pipSupported) {
           Button(this.pipRequested ? '关闭画中画' : '画中画').id('uml-pip').sessionKey(this.palette)
             .enabled(this.pipRequested || (this.active && !this.sleeping))
-            .onClick(() => { this.pipRequested = !this.pipRequested; })
+            .onClick(() => this.toggleWindow())
         }
         if (this.supportsMic) { GuestMicrophone() }
         if (this.gnssPower >= 0) { GuestLocation({ powered: this.gnssPower === 1 }) }
@@ -951,6 +1033,11 @@ struct UmlBoot {
   private openMenuPage(page: string): void {
     if (this.settingsPage === 'home') this.menuOffset = this.menuScroller.currentOffset().yOffset;
     this.settingsPage = page;
+    if (page === 'network') {
+      this.sessions.onSsh = (state: SshState) => this.sshChanged(state);
+      this.sessions.requestSsh();
+      this.sshCommands = guest.terminalSshAddresses();
+    }
     if (page === 'storage' || page === 'performance') {
       this.sessions.onSystemInfo = (info: LinuxInfo) => { this.linuxInfo = info; };
       this.sessions.requestSystemInfo();
@@ -979,7 +1066,7 @@ struct UmlBoot {
       case 'network': return '网络';
       case 'storage': return 'Linux 版本';
       case 'performance': return '性能与资源';
-      case 'permissions': return '设备权限';
+      case 'permissions': return '权限';
       case 'diagnostics': return '诊断';
       case 'about': return '关于 HarmoSail';
       case 'licenses': return '第三方开源软件';
@@ -1004,7 +1091,7 @@ struct UmlBoot {
         Text('›').fontSize(24).fontColor(this.palette.muted).accessibilityLevel('no')
       }.width('100%').padding({ left: 16, right: 16, top: 13, bottom: 13 })
     }.id('menu-' + page).width('100%').type(ButtonType.Normal).borderRadius(12)
-      .backgroundColor(this.palette.raised).onClick(() => this.openMenuPage(page))
+      .backgroundColor(this.palette.raised).onClick(() => { if (page === 'feedback') this.openFeedback(); else this.openMenuPage(page); })
   }
 
   @Builder
@@ -1020,8 +1107,9 @@ struct UmlBoot {
     this.menuRow('预装软件', '开发工具与图形应用', 'software')
     this.menuRow('性能与资源', 'CPU、内存与存储空间', 'performance')
     this.menuRow('网络', '虚拟网卡与本地服务', 'network')
-    this.menuRow('设备权限', '麦克风与位置访问', 'permissions')
+    this.menuRow('权限', '桌面截图、麦克风与位置访问', 'permissions')
     this.sectionTitle('支持')
+    this.menuRow('反馈与建议', 'GitHub Issues', 'feedback')
     this.menuRow('诊断', '启动日志与故障排查', 'diagnostics')
     this.menuRow('关于 HarmoSail', '版本、源码与开源声明', 'about')
   }
@@ -1031,22 +1119,12 @@ struct UmlBoot {
     this.sectionTitle('鸿蒙系统小窗')
     this.menuText('用系统提供的小窗入口，将 HarmoSail 切换为浮动窗口，再打开手机浏览器或其他应用。保留小窗可见，Linux 与本地服务继续在同一会话中运行。')
     this.menuText('在系统多任务或窗口管理界面选择 HarmoSail 的小窗入口；入口名称与位置以当前系统为准。点击小窗可返回应用。')
-    Text('系统小窗显示整个应用；下面的应用内窗口化显示 Linux 桌面。')
-      .id('background-system-window-guide').fontSize(13).lineHeight(21).fontColor(this.palette.accent).width('100%')
     this.sectionTitle('应用内窗口化')
-    this.menuText('将 Linux 桌面放入画中画窗口，方便一边使用手机浏览器，一边保留 Linux 会话。')
-    if (this.pipSupported && this.supportsDisplay && this.linuxSession) {
-      Button(this.pipRequested ? '关闭窗口化' : '开启窗口化').id('uml-pip').sendKey(this.palette)
-        .enabled(this.pipRequested || (this.active && !this.sleeping))
-        .onClick(() => {
-          if (this.pipRequested) this.pipRequested = false;
-          else {
-            this.settings = false;
-            this.showDisplay = true;
-            this.refreshDisplay();
-            this.pipRequested = true;
-          }
-        })
+    this.menuText('在终端开启时显示当前会话的实时输出，在桌面开启时显示 Linux 桌面。终端小窗不会启动图形环境；输入命令可返回应用或使用鸿蒙系统小窗。')
+    if (this.pipSupported && this.linuxSession) {
+      Button(this.pipRequested || this.terminalPipRequested ? '关闭窗口化' : '开启窗口化').id('uml-pip').sendKey(this.palette)
+        .enabled(this.pipRequested || this.terminalPipRequested || (this.active && !this.sleeping && this.terminalsReady))
+        .onClick(() => this.toggleWindow())
     } else this.menuText('当前设备或会话暂不支持应用内画中画，可使用鸿蒙系统小窗。')
     this.sectionTitle('多任务卡片锁定')
     Text('进入系统多任务界面，下滑 HarmoSail 卡片，出现锁图标后即已锁定。')
@@ -1097,7 +1175,7 @@ struct UmlBoot {
       this.menuText('Debian 系统与文件由终端、Linux 桌面共享。桌面只在首次打开时启动。')
     } else if (this.settingsPage === 'software') {
       this.sectionTitle('开发与命令行')
-      this.menuText('Node.js、npm、Python 3、Git、curl、OpenSSH 客户端、jq、nano、less、unzip、bash-completion。')
+      this.menuText('Node.js、npm、Python 3、Git、curl、OpenSSH 客户端与服务端、jq、nano、less、unzip、bash-completion。')
       this.sectionTitle('DeepSeek Harness')
       this.menuText('官方 @deepseek-ai/dsh。终端运行 dsh；Web 模式可通过手机浏览器访问，账号和密钥由你自行配置。')
       this.sectionTitle('Linux 桌面')
@@ -1109,7 +1187,27 @@ struct UmlBoot {
       this.menuText('Debian 使用 virtio 虚拟网卡，通过宿主的用户态网络访问互联网，共用手机当前的 Wi-Fi 或移动网络。')
       this.menuText('来宾地址 · 10.0.2.15\n网关 · 10.0.2.2\nDNS · 10.0.2.3')
       this.sectionTitle('手机浏览器访问')
-      this.menuText('服务监听 0.0.0.0 或 10.0.2.15；手机浏览器访问 http://127.0.0.1:8080，当前预设仅转发 TCP 8080。仅监听来宾 127.0.0.1 的服务不能直接从手机访问。')
+      this.menuText('服务监听 0.0.0.0 或 10.0.2.15；手机浏览器访问 http://127.0.0.1:8080，此入口转发 TCP 8080。仅监听来宾 127.0.0.1 的服务不能直接从手机访问。')
+      this.sectionTitle('SSH 远程终端')
+      this.menuText('开启后允许通过手机网络地址的 2222 端口登录 Debian。仅接受下方公钥，使用 debian 用户；关闭后停止服务并断开 SSH 会话。每次启动 Linux 默认关闭。')
+      TextArea({ text: this.sshKey, placeholder: '粘贴连接设备的 SSH 公钥，如 ssh-ed25519 AAAA…' })
+        .id('ssh-public-key').height(100).fontSize(13).fontColor(this.palette.foreground)
+        .backgroundColor(this.palette.raised).borderRadius(10).enabled(!this.sshEnabled && !this.sshBusy)
+        .onChange((value: string) => { this.sshKey = value; })
+      this.menuText('公钥在连接设备的 ~/.ssh/id_ed25519.pub 中；没有密钥时先在该设备执行 ssh-keygen -t ed25519。不要粘贴私钥。')
+      Row() {
+        Text(this.sshBusy ? '正在切换…' : '允许 SSH 连接').fontColor(this.palette.foreground).layoutWeight(1)
+        Toggle({ type: ToggleType.Switch, isOn: this.sshEnabled }).id('settings-ssh')
+          .selectedColor(this.palette.accent).enabled(this.terminalsReady && !this.sshBusy)
+          .onChange((enabled: boolean) => { if (enabled !== this.sshEnabled) this.changeSsh(enabled); })
+      }.width('100%')
+      if (this.sshMessage) this.menuText(this.sshMessage)
+      if (this.sshEnabled) {
+        Text(this.sshCommands || '暂未取得网络地址，请连接 Wi-Fi 后重新进入此页。')
+          .id('ssh-connection').fontFamily('monospace').fontSize(13).fontColor(this.palette.foreground)
+          .copyOption(CopyOptions.LocalDevice).width('100%')
+        this.menuText('电脑与手机需处于可互通的网络；多个地址中选择手机 Wi-Fi 地址。首次连接请核对主机指纹。')
+      }
     } else if (this.settingsPage === 'performance') {
       this.sectionTitle('用户态执行引擎')
       this.menuText('Kernarium · 完整 ARM64 执行器')
@@ -1155,6 +1253,18 @@ struct UmlBoot {
           this.sampleTicks = 0; if (this.showStatistics) this.updateStatistics(); })
       this.statistics()
     } else if (this.settingsPage === 'permissions') {
+      this.sectionTitle('Linux 桌面截图')
+      Row() {
+        Text('允许桌面截图').fontColor(this.palette.foreground).layoutWeight(1)
+        Toggle({ type: ToggleType.Switch, isOn: this.captureAllowed }).id('settings-capture')
+          .selectedColor(this.palette.accent).enabled(this.active && this.linuxSession)
+          .onChange((enabled: boolean) => {
+            if (guest.terminalSetCaptureAllowed(enabled)) this.captureAllowed = enabled;
+            else this.getUIContext().getPromptAction().showToast({ message: '当前内核暂不支持截图授权' });
+          })
+      }.width('100%')
+      this.menuText('允许当前 Debian 用户的程序（包括 DSH）截取 Linux 桌面，不包含鸿蒙其他应用。关闭后拒绝新截图，已生成的图片不会删除。每次启动 Linux 默认关闭。')
+      this.sectionTitle('设备访问')
       this.menuText('仅在你启用相应功能后申请系统权限。授权状态以系统弹窗和实际设备可用性为准。')
       if (this.supportsMic) { GuestMicrophone() }
       if (this.gnssPower >= 0) { GuestLocation({ powered: this.gnssPower === 1 }) }
@@ -1179,12 +1289,17 @@ struct UmlBoot {
         if (this.settingsPage === 'home') {
           Image(this.palette.dark ? $r('app.media.logo_white') : $r('app.media.logo_black')).width(32).height(32).borderRadius(8).accessibilityLevel('no')
         } else {
-          Button('‹').id('settings-back').sessionKey(this.palette).width(40).fontSize(28)
+          Button({ type: ButtonType.Normal }) {
+            SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(20).fontColor([this.palette.secondary])
+          }.id('settings-back').width(32).height(32).padding(0).borderRadius(8)
+            .backgroundColor(Color.Transparent).responseRegion({ x: -6, y: -6, width: 44, height: 44 })
             .accessibilityText('返回上一级').onClick(() => this.menuBack())
         }
         Text(this.menuTitle()).id('settings-title').fontSize(20).fontWeight(FontWeight.Bold)
           .fontColor(this.palette.foreground).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        Button('完成').id('settings-done').sessionKey(this.palette).backgroundColor(Color.Transparent)
+        Button('完成', { type: ButtonType.Normal }).id('settings-done').height(32)
+          .padding({ left: 10, right: 10, top: 0, bottom: 0 }).fontSize(14).fontColor(this.palette.secondary)
+          .backgroundColor(Color.Transparent)
           .onClick(() => { this.settings = false; })
       }.width('100%').padding({ left: 20, right: 12, top: 12, bottom: 12 })
       Divider().color(this.palette.border)
@@ -1512,6 +1627,11 @@ struct UmlBoot {
         } else {
           this.terminalScreen()
         }
+      }
+      if (this.terminalPipRequested) {
+        TerminalPictureInPicture({ text: this.terminalPipText, name: this.terminalPipName,
+          foreground: this.palette.foreground, background: this.palette.canvas,
+          closed: () => { this.terminalPipRequested = false; } })
       }
       if (this.terminalsReady && !this.showDisplay && this.terminalExited && this.currentTerminal) {
         Text('此终端已退出，可从侧边会话列表新建或切换终端。').id('terminal-exited')

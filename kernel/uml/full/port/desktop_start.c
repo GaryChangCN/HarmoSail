@@ -7,6 +7,18 @@
 
 static bool deferred;
 static int requested;
+static int capture_allowed;
+void harmosail_set_capture_allowed(int value);
+void harmosail_set_capture_allowed(int value)
+{
+    WRITE_ONCE(capture_allowed, !!value);
+}
+static ssize_t read_capture(struct file *file, char __user *buf, size_t n, loff_t *pos)
+{
+    return simple_read_from_buffer(buf, n, pos, READ_ONCE(capture_allowed) ? "1\n" : "0\n", 2);
+}
+static const struct proc_ops capture_ops = { .proc_read = read_capture };
+
 
 static int __init defer_plasma(char *value)
 {
@@ -37,6 +49,7 @@ static const struct proc_ops desktop_ops = { .proc_read = await_desktop };
 
 static int __init register_desktop_request(void)
 {
+	if (!proc_create("harmosail_capture_allowed", 0444, NULL, &capture_ops)) return -ENOMEM;
 	if (deferred && !proc_create("harmosail_desktop_request", 0444, NULL, &desktop_ops))
 		return -ENOMEM;
 	return 0;

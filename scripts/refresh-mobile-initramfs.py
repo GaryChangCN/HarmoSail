@@ -162,7 +162,7 @@ def refresh(artifact, root, repo):
         if binary[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<H', binary, 18)[0] != 183:
             raise ValueError('expected ARM64 desktop executable')
         updates['mobile/' + name] = (0o755, binary)
-    for name in ['COPYING', 'preferred-mode.patch', 'mobile-shell.patch']:
+    for name in ['COPYING', 'preferred-mode.patch', 'mobile-shell.patch', 'capture-permission.patch']:
         updates[f'mobile/weston-{name}'] = (0o644, (repo/'third_party/weston'/name).read_bytes())
     archive = write_cpio(overlay(read_cpio(previous), updates))
     kernel = artifact/'full/sdk/kernel.o'

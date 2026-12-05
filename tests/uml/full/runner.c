@@ -18,6 +18,8 @@ static void *mobile_input(void *library) {
     const char *path = getenv("HARMOSAIL_TEST_MOBILE_INPUT");
     bool (*key)(unsigned, bool) = dlsym(library, "harmosail_keyboard_event");
     void (*desktop)(int) = dlsym(library, "harmosail_set_desktop_requested");
+    void (*capture)(int) = dlsym(library, "harmosail_set_capture_allowed");
+    int (*ssh)(int) = dlsym(library, "harmosail_ssh_forward");
     bool (*resize)(unsigned,unsigned) = dlsym(library, "harmosail_display_request_mode");
     void (*touch)(unsigned,unsigned,unsigned,unsigned) = dlsym(library, "harmosail_touch_event");
     bool (*mouse)(int,int,unsigned,int,int) = dlsym(library, "harmosail_mouse_event");
@@ -28,6 +30,8 @@ static void *mobile_input(void *library) {
             char line[64]; unsigned usage, width, height; int dx,dy;
             if (fgets(line, sizeof(line), file)) {
                 if (!strncmp(line,"desktop",7)) desktop(1);
+                else if (sscanf(line,"capture %u", &usage)==1 && capture) capture(usage != 0);
+                else if (sscanf(line,"ssh %u", &usage)==1 && ssh) fprintf(stderr,"SSH_FORWARD=%d\n", ssh(usage != 0));
                 else if (sscanf(line,"tap %u %u",&width,&height)==2) { touch(0,width,height,1); usleep(80000); touch(0,width,height,0); }
                 else if (sscanf(line,"mouse %d %d %u",&dx,&dy,&usage)==3 && mouse) mouse(dx,dy,usage,0,0);
                 else if (sscanf(line,"touch %u %u %u",&width,&height,&usage)==3) touch(0,width,height,usage);

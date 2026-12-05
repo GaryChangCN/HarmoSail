@@ -23,6 +23,8 @@ export class TerminalSession {
   }
 }
 
+export interface SshState { enabled: boolean; busy: boolean; message: string; }
+
 export interface DesktopState { phase: string; app: string; }
 
 export interface LinuxInfo {
@@ -32,6 +34,7 @@ export interface LinuxInfo {
 }
 
 interface BrokerEvent {
+  enabled?: boolean;
   info?: LinuxInfo;
   phase?: string;
   app?: string;
@@ -44,6 +47,8 @@ interface BrokerEvent {
   seq?: number;
 }
 interface BrokerCommand {
+  enabled?: boolean;
+  key?: string;
   app?: string;
   op: string;
   id: string;
@@ -62,6 +67,13 @@ export class TerminalSessions {
   private bootstrapSent: boolean = false;
   onDesktop: (state: DesktopState) => void = () => {};
 
+  onSsh: (state: SshState) => void = () => {};
+  setSsh(enabled: boolean, key: string): void {
+    if (this.ready) this.enqueue({ op: 'ssh', id: '0', enabled: enabled, key: key });
+  }
+  requestSsh(): void {
+    if (this.ready) this.enqueue({ op: 'ssh_status', id: '0' });
+  }
   onSystemInfo: (info: LinuxInfo) => void = () => {};
   requestSystemInfo(): void {
     if (this.ready) this.enqueue({ op: 'system_info', id: '0' });
@@ -183,7 +195,9 @@ export class TerminalSessions {
   }
 
   private event(event: BrokerEvent): void {
-    if (event.kind === 'system_info' && event.info) {
+    if (event.kind === 'ssh') {
+      this.onSsh({ enabled: event.enabled === true, busy: event.busy === true, message: event.message ?? '' });
+    } else if (event.kind === 'system_info' && event.info) {
       this.onSystemInfo(event.info);
     } else if (event.kind === 'desktop') {
       this.onDesktop({ phase: event.phase ?? 'failed', app: event.app ?? '' });

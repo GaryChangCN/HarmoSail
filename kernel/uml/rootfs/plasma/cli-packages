@@ -1,6 +1,7 @@
 curl
 git
 openssh-client
+openssh-server
 jq
 nano
 less

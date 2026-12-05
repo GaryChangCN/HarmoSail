@@ -5,6 +5,10 @@
 #include <charconv>
 #include <napi/native_api.h>
 #include <cstring>
+#include <ifaddrs.h>
+#include <arpa/inet.h>
+#include <net/if.h>
+#include <set>
 #include <stdexcept>
 
 namespace {
@@ -225,6 +229,47 @@ napi_value setMicrophone(napi_env env, napi_callback_info info) {
         return nullptr;
     }
     return boolean(env, harmosail::uml::setMicrophone(enabled));
+}
+napi_value setCaptureAllowed(napi_env env, napi_callback_info info) {
+    napi_value arg;
+    size_t count = 1;
+    bool enabled;
+    if (napi_get_cb_info(env, info, &count, &arg, nullptr, nullptr) != napi_ok || count != 1 ||
+        napi_get_value_bool(env, arg, &enabled) != napi_ok) {
+        napi_throw_type_error(env, nullptr, "Expected a capture switch state");
+        return nullptr;
+    }
+    return boolean(env, harmosail::uml::setCaptureAllowed(enabled));
+}
+napi_value setSshForward(napi_env env, napi_callback_info info) {
+    napi_value arg;
+    size_t count = 1;
+    bool enabled;
+    if (napi_get_cb_info(env, info, &count, &arg, nullptr, nullptr) != napi_ok || count != 1 ||
+        napi_get_value_bool(env, arg, &enabled) != napi_ok) {
+        napi_throw_type_error(env, nullptr, "Expected a SSH switch state");
+        return nullptr;
+    }
+    return boolean(env, harmosail::uml::setSshForward(enabled));
+}
+napi_value sshAddresses(napi_env env, napi_callback_info) {
+    struct ifaddrs *list = nullptr;
+    std::set<std::string> addresses;
+    if (!getifaddrs(&list)) {
+        for (auto *item = list; item; item = item->ifa_next) {
+            if (!item->ifa_addr || item->ifa_addr->sa_family != AF_INET ||
+                !(item->ifa_flags & IFF_UP) || (item->ifa_flags & IFF_LOOPBACK)) continue;
+            char value[INET_ADDRSTRLEN];
+            auto *address = reinterpret_cast<struct sockaddr_in *>(item->ifa_addr);
+            if (inet_ntop(AF_INET, &address->sin_addr, value, sizeof(value))) addresses.insert(value);
+        }
+        freeifaddrs(list);
+    }
+    std::string commands;
+    for (const auto& address : addresses) commands += "ssh -p 2222 debian@" + address + "\n";
+    napi_value value;
+    napi_create_string_utf8(env, commands.c_str(), commands.size(), &value);
+    return value;
 }
 napi_value contextClick(napi_env env, napi_callback_info info) {
     napi_value args[2];
@@ -479,6 +524,8 @@ void registerTerminal(napi_env env, napi_value exports) {
         {"terminalCanMouse", nullptr, canMouse}, {"terminalContextClick", nullptr, contextClick}, {"terminalSendMouse", nullptr, sendMouse},
         {"terminalGnssPower", nullptr, gnssPower}, {"terminalClearLocation", nullptr, clearLocation},
         {"terminalReportLocation", nullptr, reportLocation},
+        {"terminalSshAddresses", nullptr, sshAddresses},
+        {"terminalSetCaptureAllowed", nullptr, setCaptureAllowed}, {"terminalSetSshForward", nullptr, setSshForward},
         {"terminalCanMicrophone", nullptr, canMicrophone}, {"terminalSetMicrophone", nullptr, setMicrophone},
         {"terminalSendTouch", nullptr, sendTouch},
         {"terminalFrameSurface", nullptr, frameSurface}, {"terminalCanDisplay", nullptr, canDisplay}, {"terminalRequestDesktop", nullptr, requestDesktop}, {"terminalDisplayDimensions", nullptr, displayDimensions}, {"terminalSetDisplayMode", nullptr, setDisplayMode},

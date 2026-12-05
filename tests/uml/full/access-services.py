@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Real SSH and Weston authorization checks inside the production UML guest."""
+import base64
+from pathlib import Path
+import shlex
+import socket
+import subprocess
+import time
+
+
+def verify(command, control, scratch):
+    def host_control(value):
+        control.write_text(value + '\n')
+        deadline = time.monotonic() + 10
+        while control.exists():
+            if time.monotonic() > deadline:
+                raise RuntimeError('Host control did not complete')
+            time.sleep(.05)
+
+    def port_closed():
+        try:
+            with socket.create_connection(('127.0.0.1', 2222), timeout=1):
+                raise AssertionError('SSH listener remains open')
+        except ConnectionRefusedError:
+            pass
+
+    port_closed()
+    command('test "$(cat /proc/harmosail_capture_allowed)" = 0 && echo HS_CAPTURE_DEFAULT_OFF', rb'^HS_CAPTURE_DEFAULT_OFF$')
+    command("sudo sh -c 'echo 1 > /proc/harmosail_capture_allowed' 2>/dev/null; test \"$(cat /proc/harmosail_capture_allowed)\" = 0 && echo HS_CAPTURE_READ_ONLY", rb'^HS_CAPTURE_READ_ONLY$')
+    key = scratch/'client-key'
+    subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(key)], check=True)
+    public = key.with_suffix('.pub').read_text().strip()
+    source = Path('native/terminal/ssh_service.py').read_bytes()
+    encoded = base64.b64encode(source).decode()
+    command(': > /tmp/hs-ssh.b64; echo HS_UPLOAD_READY', rb'^HS_UPLOAD_READY$')
+    for pos in range(0, len(encoded), 1200):
+        command('printf %s ' + shlex.quote(encoded[pos:pos+1200]) + ' >> /tmp/hs-ssh.b64; echo HS_UPLOAD_CHUNK', rb'^HS_UPLOAD_CHUNK$')
+    command('base64 -d /tmp/hs-ssh.b64 > /tmp/ssh_service.py; echo HS_UPLOADED', rb'^HS_UPLOADED$')
+    code = 'from ssh_service import SshService; SshService.apply(True, ' + repr(public) + ')'
+    command('cd /tmp; python3 -c ' + shlex.quote(code) + ' && echo HS_SSH_STARTED', rb'^HS_SSH_STARTED$')
+    host_control('ssh 1')
+    options = ['ssh', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'ConnectTimeout=15',
+               '-o', 'StrictHostKeyChecking=accept-new', '-o', 'UserKnownHostsFile='+str(scratch/'known_hosts'),
+               '-i', str(key), '-p', '2222', 'debian@127.0.0.1']
+    result = subprocess.run(options + ['printf HS_SSH_LOGIN'], capture_output=True, text=True, timeout=45)
+    if result.returncode or result.stdout != 'HS_SSH_LOGIN':
+        raise RuntimeError('Real SSH public-key login failed: '+result.stderr)
+    wrong = scratch/'wrong-key'
+    subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(wrong)], check=True)
+    denied = options.copy();denied[denied.index(str(key))] = str(wrong)
+    assert subprocess.run(denied + ['true'], capture_output=True, timeout=45).returncode != 0
+    command("python3 -c 'from ssh_service import SshService; SshService.apply(False, \"\")' && echo HS_SSH_STOPPED", rb'^HS_SSH_STOPPED$')
+    host_control('ssh 0')
+    port_closed()
+    host_control('desktop')
+    command('/run/harmosail/start-app desktop >/tmp/desktop-start.log 2>&1 & sleep 2; echo HS_DESKTOP_REQUESTED', rb'^HS_DESKTOP_REQUESTED$')
+    command('for i in $(seq 1 60); do test -S /run/user/1000/harmosail-wayland && break; sleep 1; done; test -S /run/user/1000/harmosail-wayland && echo HS_WAYLAND_READY', rb'^HS_WAYLAND_READY$')
+    shot = 'timeout 60 env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=harmosail-wayland weston-screenshooter -f /tmp/hs-capture.png >/tmp/hs-capture.log 2>&1'
+    command(shot+'; test $? -ne 0 && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_DENIED', rb'^HS_CAPTURE_DENIED$')
+    host_control('capture 1')
+    command('test "$(cat /proc/harmosail_capture_allowed)" = 1 && '+shot+' && test -s /tmp/hs-capture.png && echo HS_CAPTURE_ALLOWED', rb'^HS_CAPTURE_ALLOWED$')
+    host_control('capture 0')
+    command('rm -f /tmp/hs-capture.png; '+shot+'; test $? -ne 0 && test ! -e /tmp/hs-capture.png && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_REVOKED', rb'^HS_CAPTURE_REVOKED$')

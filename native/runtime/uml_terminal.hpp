@@ -25,6 +25,8 @@ void clearLocation();
 void reportLocation(double latitude, double longitude, double accuracy, int64_t utcMillis, bool approximate);
 bool canMicrophone();
 bool setMicrophone(bool enabled);
+bool setCaptureAllowed(bool enabled);
+bool setSshForward(bool enabled);
 bool sendContextClick(unsigned x, unsigned y);
 bool sendMouse(int dx, int dy, unsigned buttons, int wheel, int horizontal);
 void sendTouch(unsigned slot, unsigned x, unsigned y, unsigned action);

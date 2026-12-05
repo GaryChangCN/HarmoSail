@@ -66,3 +66,7 @@ export const terminalRamBacking: () => RamBacking;
 export const terminalGnssPower: () => number;
 export const terminalClearLocation: () => void;
 export const terminalReportLocation: (latitude: number, longitude: number, accuracy: number, utcMillis: number, approximate: boolean) => void;
+
+export const terminalSetCaptureAllowed: (enabled: boolean) => boolean;
+export const terminalSetSshForward: (enabled: boolean) => boolean;
+export const terminalSshAddresses: () => string;

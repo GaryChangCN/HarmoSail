@@ -19,6 +19,9 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node --experimental-transform-types --test tests/desktop-trackpad.mjs tests/desktop-keyboard.mjs tests/plasma-panel.mjs tests/terminal-line.mjs
+      - run: python3 scripts/prepare-terminal-agent.py --check
+      - run: python3 tests/terminal-sessions.py
+      - run: python3 tests/ssh-service.py
       - run: python3 scripts/prepare-image.py
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --parallel

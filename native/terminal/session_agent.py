@@ -14,6 +14,7 @@ import time
 import tty
 import platform
 from desktop_service import DesktopService
+from ssh_service import SshService
 from pathlib import Path
 
 PREFIX = b'\x1eHS1 '
@@ -105,6 +106,8 @@ def main():
         tty.setraw(0)
     os.set_blocking(0, False)
     os.set_blocking(1, False)
+    ssh = SshService()
+    ssh_last = None
     desktop = DesktopService()
     desktop_last = None
     sessions = {}
@@ -128,6 +131,12 @@ def main():
     def command(value):
         if not isinstance(value, dict):
             raise ValueError('Invalid request')
+        if value.get('op') == 'ssh':
+            emit('ssh', **ssh.request(value.get('enabled'), value.get('key', '')))
+            return
+        if value.get('op') == 'ssh_status':
+            emit('ssh', **ssh.snapshot())
+            return
         if value.get('op') == 'system_info':
             emit('system_info', info=system_info())
             return
@@ -168,6 +177,11 @@ def main():
     emit('ready', limit=MAX_SESSIONS)
     try:
         while True:
+            ssh.poll()
+            ssh_state = ssh.snapshot()
+            if ssh_state != ssh_last:
+                emit('ssh', **ssh_state)
+                ssh_last = ssh_state
             desktop.poll()
             state = desktop.snapshot()
             if state != desktop_last and state['phase'] != 'idle':
@@ -231,6 +245,7 @@ def main():
                         remove_fd(session)
                         session.eof = True
     finally:
+        ssh.close()
         for session in sessions.values():
             session.close()
         selector.close()

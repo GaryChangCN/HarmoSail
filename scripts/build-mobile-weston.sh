@@ -17,6 +17,7 @@ echo "b47216b3530da76d02a3a1acbf1846a9cd41d24caa86448f9c46f78f20b6e0ac  $work/so
 tar xf "$work/source.tar.xz" -C "$work"
 patch -d "$work/weston-14.0.2" -p1 < "$repo/third_party/weston/preferred-mode.patch"
 patch -d "$work/weston-14.0.2" -p1 < "$repo/third_party/weston/mobile-shell.patch"
+patch -d "$work/weston-14.0.2" -p1 < "$repo/third_party/weston/capture-permission.patch"
 cp "$repo"/native/desktop/*.[ch] "$work/"
 chroot "$root" meson setup /tmp/harmosail-weston/build /tmp/harmosail-weston/weston-14.0.2 \
     --buildtype=release --wrap-mode=nodownload -Dbackend-drm=true -Drenderer-gl=true \
@@ -42,6 +43,7 @@ chroot "$root" strip --strip-debug /usr/local/lib/harmosail/drm-backend.so
 chroot "$root" chrpath -d /usr/local/lib/harmosail/drm-backend.so
 install -Dm644 "$repo/third_party/weston/COPYING" "$root/usr/local/share/harmosail/weston-COPYING"
 install -m644 "$repo/third_party/weston/preferred-mode.patch" "$root/usr/local/share/harmosail/weston-preferred-mode.patch"
+install -m644 "$repo/third_party/weston/capture-permission.patch" "$root/usr/local/share/harmosail/weston-capture-permission.patch"
 install -m644 "$repo/third_party/weston/mobile-shell.patch" "$root/usr/local/share/harmosail/weston-mobile-shell.patch"
 chroot "$root" dpkg-query -W -f='${binary:Package}\n' | sort > "$work/after"
 comm -13 "$work/before" "$work/after" > "$work/remove"

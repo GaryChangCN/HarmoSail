@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import tempfile
+import runpy
 
 runner, library, image, destination = map(Path, sys.argv[1:])
 destination.mkdir(parents=True, exist_ok=True)
@@ -17,7 +18,7 @@ disk = data / ('harmosail-vm-kernarium' + image.suffix)
 subprocess.run(['cp', '--reflink=auto', image, disk], check=True)
 env = dict(os.environ, HARMOSAIL_DATA_DIR=str(data.resolve()),
            HARMOSAIL_TEST_STARTER=disk.name, HARMOSAIL_TEST_MAX_RAM='1',
-           HARMOSAIL_TEST_BOOT_OPTION='two-cpus')
+           HARMOSAIL_TEST_BOOT_OPTION='two-cpus', HARMOSAIL_TEST_MOBILE_INPUT=str(data/'host-control'))
 log = bytearray()
 with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0) as guest, selectors.DefaultSelector() as poll:
@@ -44,6 +45,7 @@ with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
         command('test "$(getconf _NPROCESSORS_ONLN)" = 2 && echo HS_TWO_CPUS', rb'^HS_TWO_CPUS$')
         command('node --version && npm --version && dsh --version && echo HS_CLI_OK', rb'^HS_CLI_OK$')
         command('node -e "require(\'child_process\').execFileSync(process.execPath,[\'-e\',\'process.exit(0)\']); console.log(\'HS_NODE_CHILD\')"', rb'^HS_NODE_CHILD$')
+        runpy.run_path(str(Path(__file__).with_name('access-services.py')))['verify'](command, data/'host-control', data)
         command('sync; echo HS_SYNC_OK', rb'^HS_SYNC_OK$')
         guest.stdin.write(b'sudo poweroff\n')
         guest.wait(timeout=60)

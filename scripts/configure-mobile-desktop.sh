@@ -8,6 +8,11 @@ packages=$(cat "$repo/kernel/uml/rootfs/plasma/cli-packages")
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     $packages python3 weston xwayland foot mousepad thunar sudo fonts-dejavu-core fonts-noto-cjk \
     adwaita-icon-theme libgl1-mesa-dri dbus-user-session dbus-x11
+# SSH is only started by the explicit application switch, never at guest boot.
+mkdir -p "$root/etc/systemd/system"
+ln -sf /dev/null "$root/etc/systemd/system/ssh.service"
+ln -sf /dev/null "$root/etc/systemd/system/ssh.socket"
+rm -f "$root"/etc/ssh/ssh_host_*_key "$root"/etc/ssh/ssh_host_*_key.pub
 bash "$repo/scripts/build-mobile-weston.sh" "$root"
 chroot "$root" useradd -m -s /bin/bash debian
 chroot "$root" passwd -d debian
