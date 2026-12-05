@@ -18,13 +18,14 @@ disk = data / ('harmosail-vm-kernarium' + image.suffix)
 subprocess.run(['cp', '--reflink=auto', image, disk], check=True)
 env = dict(os.environ, HARMOSAIL_DATA_DIR=str(data.resolve()),
            HARMOSAIL_TEST_STARTER=disk.name, HARMOSAIL_TEST_MAX_RAM='1',
-           HARMOSAIL_TEST_BOOT_OPTION='two-cpus', HARMOSAIL_TEST_MOBILE_INPUT=str(data/'host-control'))
+           HARMOSAIL_TEST_BOOT_OPTION='two-cpus', HARMOSAIL_TEST_MOBILE_INPUT=str(data/'host-control'),
+           EGL_PLATFORM='surfaceless', LIBGL_ALWAYS_SOFTWARE='1')
 log = bytearray()
 with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0) as guest, selectors.DefaultSelector() as poll:
     poll.register(guest.stdout, selectors.EVENT_READ)
-    def until(pattern, start=0):
-        deadline = time.monotonic() + 300
+    def until(pattern, start=0, seconds=300):
+        deadline = time.monotonic() + seconds
         def console_text():
             # Interactive bash emits bracketed-paste escapes before command output.
             text = bytes(log[start:]).replace(b'\r', b'')
@@ -36,10 +37,10 @@ with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
                 data = os.read(guest.stdout.fileno(), 65536)
                 if not data: raise RuntimeError('Complete Debian console closed')
                 log.extend(data)
-    def command(line, expected):
+    def command(line, expected, seconds=300):
         start = len(log)
         guest.stdin.write((line + '\n').encode())
-        until(expected, start)
+        until(expected, start, seconds)
     try:
         until(rb'debian@debian[^\n]*\$ ')
         command('test "$(getconf _NPROCESSORS_ONLN)" = 2 && echo HS_TWO_CPUS', rb'^HS_TWO_CPUS$')
@@ -51,6 +52,16 @@ with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
         guest.wait(timeout=60)
         log.extend(guest.stdout.read())
         if guest.returncode: raise RuntimeError('Complete Debian shutdown failed')
+    except Exception:
+        # These fixture-only diagnostics stay in the encrypted build records.
+        if guest.poll() is None:
+            try:
+                command('cat /tmp/hs-capture.log /tmp/desktop-start.log 2>/dev/null; '
+                        'journalctl --user -b -n 80 --no-pager 2>/dev/null; '
+                        'echo HS_FAILURE_DIAGNOSTICS', rb'^HS_FAILURE_DIAGNOSTICS$', 15)
+            except Exception:
+                pass
+        raise
     finally:
         guest.kill()
         (destination/'serial.log').write_bytes(log)

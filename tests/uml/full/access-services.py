@@ -10,7 +10,9 @@ import time
 
 def verify(command, control, scratch):
     def host_control(value):
-        control.write_text(value + '\n')
+        pending = control.with_suffix('.pending')
+        pending.write_text(value + '\n')
+        pending.replace(control)
         deadline = time.monotonic() + 10
         while control.exists():
             if time.monotonic() > deadline:
