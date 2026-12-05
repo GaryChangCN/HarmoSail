@@ -333,6 +333,7 @@ static void windows_done(void *d,struct harmosail_desktop_shell *s) {
         if(!activated) {
             GError *error=NULL;
             if(!apps_launch(pending_app,&error)) {
+                fprintf(stderr,"Desktop application launch failed: %s\n",error?error->message:"unknown error");
                 snprintf(app_notice,sizeof(app_notice),"Unable to open application; check its desktop entry");
                 g_clear_error(&error);draw(&home);
             }
