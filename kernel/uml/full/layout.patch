@@ -12,7 +12,7 @@ index 21cb40a..ea1514b 100644
  
  VERSION {
    {
-+    global: harmosail_native_run; harmosail_native_run_v2; harmosail_native_run_v3; harmosail_native_run_v4; harmosail_guest_ram_mib; harmosail_guest_max_ram_mib; harmosail_guest_max_cpus; harmosail_secondary_cpu_us; harmosail_guest_end_kind; harmosail_guest_asleep; harmosail_guest_wake; harmosail_pressure_deadline; harmosail_space_monitor_enable; harmosail_space_resume; harmosail_guest_background; harmosail_session_visible; harmosail_take_restart_notice; harmosail_set_desktop_requested; harmosail_set_capture_allowed; harmosail_ssh_forward;
++    global: harmosail_native_run; harmosail_native_run_v2; harmosail_native_run_v3; harmosail_native_run_v4; harmosail_guest_ram_mib; harmosail_guest_max_ram_mib; harmosail_guest_max_cpus; harmosail_secondary_cpu_us; harmosail_guest_end_kind; harmosail_guest_asleep; harmosail_guest_wake; harmosail_pressure_deadline; harmosail_space_monitor_enable; harmosail_space_resume; harmosail_guest_background; harmosail_session_visible; harmosail_take_restart_notice; harmosail_set_desktop_requested; harmosail_set_capture_allowed;
      local: *;
    };
  }
