@@ -64,14 +64,18 @@ def verify(command, control, scratch, desktop_ready):
     command('/run/harmosail/start-app desktop >/tmp/desktop-start.log 2>&1 & sleep 2; echo HS_DESKTOP_REQUESTED', rb'^HS_DESKTOP_REQUESTED$')
     command('for i in $(seq 1 60); do test -S /run/user/1000/harmosail-wayland && break; sleep 1; done; test -S /run/user/1000/harmosail-wayland && echo HS_WAYLAND_READY', rb'^HS_WAYLAND_READY$')
     command('for i in $(seq 1 90); do test -s /run/user/1000/harmosail-desktop-renderer && break; sleep 1; done; test -s /run/user/1000/harmosail-desktop-renderer && echo HS_DESKTOP_PAINTED', rb'^HS_DESKTOP_PAINTED$')
-    shot = 'timeout 60 env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=harmosail-wayland weston-screenshooter -f /tmp/hs-capture.png >/tmp/hs-capture.log 2>&1'
-    # Weston 14's screenshooter returns zero even for protocol denial. Check
-    # the actual denial event and absence of an output file instead.
-    command('rm -f /tmp/hs-capture.png; '+shot+'; test ! -e /tmp/hs-capture.png && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_DENIED', rb'^HS_CAPTURE_DENIED$')
+    # Weston 14 ignores argv (including -f) and creates dated PNGs here.
+    capture_dir = '/tmp/hs-capture-test'
+    command('mkdir -p '+capture_dir+'; rm -f '+capture_dir+'/*.png; echo HS_CAPTURE_DIR', rb'^HS_CAPTURE_DIR$')
+    shot = 'timeout 60 env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=harmosail-wayland XDG_PICTURES_DIR='+capture_dir+' weston-screenshooter >/tmp/hs-capture.log 2>&1'
+    absent = 'test -z "$(find '+capture_dir+' -name \'*.png\' -print -quit)"'
+    # Screenshooter also returns zero for denial; inspect the actual event.
+    command(shot+'; '+absent+' && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_DENIED', rb'^HS_CAPTURE_DENIED$')
     host_control('capture 1')
-    command('test "$(cat /proc/harmosail_capture_allowed)" = 1 && '+shot+' && test -s /tmp/hs-capture.png && echo HS_CAPTURE_ALLOWED', rb'^HS_CAPTURE_ALLOWED$')
+    png_check = "import glob,struct; files=glob.glob('/tmp/hs-capture-test/*.png'); assert len(files)==1; data=open(files[0],'rb').read(); assert data[:8]==bytes([137,80,78,71,13,10,26,10]); assert struct.unpack('>II',data[16:24])==(640,480); print('HS_CAPTURE_ALLOWED')"
+    command('test "$(cat /proc/harmosail_capture_allowed)" = 1 && '+shot+' && python3 -c '+shlex.quote(png_check), rb'^HS_CAPTURE_ALLOWED$')
     host_control('capture 0')
-    command('rm -f /tmp/hs-capture.png; '+shot+'; test ! -e /tmp/hs-capture.png && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_REVOKED', rb'^HS_CAPTURE_REVOKED$')
+    command('rm -f '+capture_dir+'/*.png; '+shot+'; '+absent+' && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_REVOKED', rb'^HS_CAPTURE_REVOKED$')
     desktop_ready()
     host_control('tap '+str(round(180/640*32767))+' '+str(round(52/480*32767)))
     command('for i in $(seq 1 30); do test -s /tmp/hs-launch-result && pgrep -x mousepad >/dev/null && break; sleep 1; done; test -s /tmp/hs-launch-result && pgrep -x mousepad >/dev/null && echo HS_DESKTOP_ENTRY_LAUNCHED', rb'^HS_DESKTOP_ENTRY_LAUNCHED$')

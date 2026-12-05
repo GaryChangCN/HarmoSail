@@ -1637,7 +1637,7 @@ struct UmlBoot {
       }
       if (this.terminalPipRequested) {
         TerminalPictureInPicture({ text: this.terminalPipText, name: this.terminalPipName,
-          foreground: this.palette.foreground, background: this.palette.canvas,
+          foreground: this.palette.foreground, canvasColor: this.palette.canvas,
           closed: () => { this.terminalPipRequested = false; } })
       }
       if (this.terminalsReady && !this.showDisplay && this.terminalExited && this.currentTerminal) {

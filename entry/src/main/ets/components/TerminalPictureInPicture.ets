@@ -50,7 +50,7 @@ export struct TerminalPictureInPicture {
   @Prop @Watch('refresh') text: string = '';
   @Prop @Watch('refresh') name: string = '终端';
   @Prop @Watch('refresh') foreground: string = '#FFFFFF';
-  @Prop @Watch('refresh') background: string = '#111111';
+  @Prop @Watch('refresh') canvasColor: string = '#111111';
   closed: () => void = () => {};
   private source: XComponentController = new XComponentController();
   private preview: TerminalPreviewController = new TerminalPreviewController();
@@ -58,7 +58,7 @@ export struct TerminalPictureInPicture {
   private disposed: boolean = false;
 
   private refresh(): void {
-    this.preview.refresh({ text: this.text, name: this.name, foreground: this.foreground, background: this.background, scroller: this.preview.scroller });
+    this.preview.refresh({ text: this.text, name: this.name, foreground: this.foreground, background: this.canvasColor, scroller: this.preview.scroller });
   }
 
   private async start(): Promise<void> {
