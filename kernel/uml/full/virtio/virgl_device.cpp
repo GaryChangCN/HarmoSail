@@ -144,7 +144,11 @@ std::optional<std::vector<uint8_t>> VirglDevice::dispatch(GpuControlHeader h,
         std::vector<uint32_t> words(size / 4);
         if (!size) return success();
         std::memcpy(words.data(), bytes.data() + sizeof(GpuSubmit3d), size);
-        return virgl_renderer_submit_cmd(words.data(), ctx, words.size()) ? invalid() : success();
+        int result = virgl_renderer_submit_cmd(words.data(), ctx, words.size());
+        if (result && std::getenv("HARMOSAIL_GRAPHICS_DIAGNOSTICS"))
+            std::fprintf(stderr, "Virgl submit rejected: context=%u bytes=%u status=%d first=%08x\n",
+                         ctx, size, result, words.front());
+        return result ? invalid() : success();
     }
     if (venus() && cmd == GpuCommand::resourceCreateBlob) {
         if (bytes.size() != sizeof(GpuResourceCreateBlob) || !contexts_.contains(ctx)) return invalid();
@@ -340,7 +344,12 @@ bool VirglDevice::snapshot(uint32_t id, const GpuRectangle &rect, std::vector<ui
     out.resize(size_t(rect.width) * rect.height * 4);
     iovec buffer{out.data(), out.size()};
     virgl_box box{rect.x, rect.y, 0, rect.width, rect.height, 1};
-    return !virgl_renderer_transfer_read_iov(id, 0, 0, rect.width * 4, 0, &box, 0, &buffer, 1);
+    int result = virgl_renderer_transfer_read_iov(id, 0, 0, rect.width * 4, 0, &box, 0, &buffer, 1);
+    static unsigned diagnostics;
+    if (std::getenv("HARMOSAIL_GRAPHICS_DIAGNOSTICS") && diagnostics++ < 12)
+        std::fprintf(stderr, "Virgl readback: resource=%u format=%u size=%ux%u status=%d\n",
+                     id, textureFormat, rect.width, rect.height, result);
+    return !result;
 }
 }
 

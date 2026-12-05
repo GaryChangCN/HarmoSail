@@ -21,6 +21,7 @@ env = dict(os.environ, HARMOSAIL_DATA_DIR=str(data.resolve()),
            HARMOSAIL_TEST_STARTER=disk.name, HARMOSAIL_TEST_MAX_RAM='1',
            HARMOSAIL_TEST_BOOT_OPTION='two-cpus', HARMOSAIL_TEST_MOBILE_INPUT=str(data/'host-control'),
            HARMOSAIL_DESKTOP_FRAME=str(data/'desktop.bgra'),
+           HARMOSAIL_GRAPHICS_DIAGNOSTICS='1', VREND_DEBUG='cmd,gles,bgra,khr',
            EGL_PLATFORM='surfaceless', LIBGL_ALWAYS_SOFTWARE='1')
 log = bytearray()
 with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
