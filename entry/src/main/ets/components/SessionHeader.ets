@@ -52,7 +52,7 @@ struct SessionSegment {
         .fontWeight(this.selected ? FontWeight.Bold : FontWeight.Medium)
         .fontColor(this.selected ? this.palette.selectedText : this.palette.muted)
         .borderRadius(7).backgroundColor(this.selected ? this.palette.selected : Color.Transparent)
-    }.id(this.controlId).width(this.segmentWidth).height(36).padding({ left: 2, right: 2 }).borderRadius(8)
+    }.id(this.controlId).width(this.segmentWidth).height(36).padding({ left: 2, right: 2, top: 0, bottom: 0 }).borderRadius(8)
       .backgroundColor(Color.Transparent).enabled(this.available)
       .accessibilityText(this.description).accessibilitySelected(this.selected).onClick(this.activate)
   }
