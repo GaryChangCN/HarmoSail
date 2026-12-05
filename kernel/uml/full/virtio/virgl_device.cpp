@@ -89,6 +89,16 @@ std::optional<std::vector<uint8_t>> VirglDevice::dispatch(GpuControlHeader h,
         h.type = static_cast<uint32_t>(GpuResponse::okCapset);
         std::memcpy(result.data(), &h, sizeof(h));
         virgl_renderer_fill_caps(q.capsetId, q.version, result.data() + sizeof(h));
+        // GL buffer-storage mappings expose a renderer-owned pointer, not the
+        // sealed shared-memory descriptor required by the UML blob aperture.
+        // Do not advertise persistent GL mappings merely because the host GL
+        // supports them. Venus has its separate, descriptor-backed map path.
+        if (q.capsetId == virgl2CapsetId && size >= sizeof(virgl_caps_v2)) {
+            virgl_caps_v2 caps;
+            std::memcpy(&caps, result.data() + sizeof(h), sizeof(caps));
+            caps.capability_bits &= ~VIRGL_CAP_ARB_BUFFER_STORAGE;
+            std::memcpy(result.data() + sizeof(h), &caps, sizeof(caps));
+        }
         return result;
     }
     if (cmd == GpuCommand::contextCreate) {

@@ -45,8 +45,11 @@ disk=debian-13-plasma-wayland.erofs
 HARMOSAIL_COMPLETE_BACKEND="$RUNNER_TEMP/uml/kernarium-linux" HARMOSAIL_VIRGL_PREFIX="$RUNNER_TEMP/renderer/venus/linux" \
     python3 scripts/link-uml-target.py "$RUNNER_TEMP/uml/artifact/full/sdk" "$work/linux-full/libharmosail_linux_kernarium.so"
 python3 scripts/check-kernarium-link.py "$work/linux-full/libharmosail_linux_kernarium.so"
+# Also obtain HarmonyOS compiler diagnostics when an integration check fails.
+# Preserve the failure status: this does not publish a passing package on failure.
+guest_status=0
 python3 tests/uml/full/kernarium-debian.py "$RUNNER_TEMP/uml/run-full" \
-    "$work/linux-full/libharmosail_linux_kernarium.so" "$work/starter/$disk" "$RUNNER_TEMP/private/kernarium-debian"
+    "$work/linux-full/libharmosail_linux_kernarium.so" "$work/starter/$disk" "$RUNNER_TEMP/private/kernarium-debian" || guest_status=$?
 (
     cd "$work/starter"
     jq -er --arg d "$disk" '.artifacts[$d].sha256 + "  " + $d' release-manifest.json > SHA256SUMS
@@ -55,3 +58,4 @@ python3 tests/uml/full/kernarium-debian.py "$RUNNER_TEMP/uml/run-full" \
     zstd -T0 --rm "$disk"
 )
 python3 scripts/uml_hap.py --artifact "$RUNNER_TEMP/uml/artifact" --ndk "$ndk" --desktop-starter "$work/starter" --unsigned
+exit "$guest_status"

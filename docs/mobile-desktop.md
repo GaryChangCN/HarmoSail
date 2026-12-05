@@ -101,6 +101,17 @@ Plasma screenshots and measurements do not validate the replacement desktop.
 Harness 只预装官方 CLI，由用户在终端启动，通过手机浏览器访问；不嵌入 WebView。
 云端验收与真机验收分开，触控、输入法和实际折叠切换不能只由云端结果代替。
 
+「网络」页提供 SSH 开关，填写连接电脑的 OpenSSH 公钥后，通过手机地址的 2222 端口
+以 `debian` 用户登录。旧系统盘需先安装 `openssh-server`。「权限」页控制当前 Debian
+用户的桌面截图授权。这两个开关在 Linux 启动时默认关闭。
+
+窗口化跟随开启时的视图：桌面显示桌面，终端显示所选会话的实时输出，且不会启动图形环境。
+终端小窗输入需返回 App；完整交互也可使用鸿蒙系统小窗。「反馈与建议」打开项目 GitHub Issues。
+
+桌面会自动发现 `~/.local/share/applications/` 和系统应用目录中的 `.desktop` 文件，
+显示名称与图标，并按启动项运行应用；新增和删除后自动刷新。可参照下方示例注册自行开发的
+Linux 图形应用。HTML/React 应用仍需浏览器或 Web 运行环境来显示窗口。
+
 ## Remote access and desktop capture
 
 Settings → Network provides an opt-in SSH service. Paste the connecting machine's
