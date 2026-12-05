@@ -58,6 +58,8 @@ with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
                     log.extend(chunk)
                 if dimensions.exists() and frame.exists():
                     raw = frame.read_bytes()
+                    (destination/'desktop-last.bgra').write_bytes(raw)
+                    (destination/'desktop-last.dimensions').write_text(dimensions.read_text())
                     if dimensions.read_text().split() == ['640', '480'] and len(raw) == 640*480*4:
                         blue, green, red = raw[(100*640+5)*4:][:3]
                         if blue > red+12 and green > red+10:
@@ -82,6 +84,8 @@ with subprocess.Popen([runner, library], env=env, stdin=subprocess.PIPE,
             try:
                 command('cat /tmp/hs-capture.log /tmp/desktop-start.log /tmp/hs-launch.log '
                         '~/.local/state/harmosail/weston.log 2>/dev/null; '
+                        'cat /tmp/hs-desktop-stderr.log /run/user/1000/harmosail-desktop-fault 2>/dev/null; '
+                        'ps -eo pid,comm,state,wchan:30 | grep -E "weston|harmosail|mousepad"; '
                         'sudo journalctl -b -u getty@tty1 -n 80 --no-pager 2>/dev/null; '
                         'echo HS_FAILURE_DIAGNOSTICS', rb'^HS_FAILURE_DIAGNOSTICS$', 15)
             except Exception:

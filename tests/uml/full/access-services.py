@@ -58,6 +58,7 @@ def verify(command, control, scratch, desktop_ready):
     fixture = '[Desktop Entry]\nType=Application\nName=000 HarmoSail Fixture\nExec=/bin/sh -c "printf launched > /tmp/hs-launch-result; exec mousepad /tmp/hs-launch-note > /tmp/hs-launch.log 2>&1"\nIcon=accessories-text-editor\nTerminal=false\n'
     encoded_fixture = base64.b64encode(fixture.encode()).decode()
     command('mkdir -p ~/.local/share/applications; printf %s ' + shlex.quote(encoded_fixture) + ' | base64 -d > ~/.local/share/applications/harmosail-fixture.desktop; printf sample > /tmp/hs-launch-note; echo HS_ENTRY_REGISTERED', rb'^HS_ENTRY_REGISTERED$')
+    command("sudo sed -i '2a export HARMOSAIL_DESKTOP_DIAGNOSTICS=1\\nexec 2>/tmp/hs-desktop-stderr.log' /run/harmosail/start-desktop; echo HS_DESKTOP_DIAGNOSTICS", rb'^HS_DESKTOP_DIAGNOSTICS$')
     host_control('mode 640 480')
     host_control('desktop')
     command('/run/harmosail/start-app desktop >/tmp/desktop-start.log 2>&1 & sleep 2; echo HS_DESKTOP_REQUESTED', rb'^HS_DESKTOP_REQUESTED$')

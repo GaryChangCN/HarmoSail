@@ -25,6 +25,9 @@ static EGLContext egl_context;
 static GLuint shape_program, text_program, wallpaper_program, buffer;
 static int width, height, render_scale;
 static unsigned long stamp;
+static void trace(const char *stage) {
+    if(getenv("HARMOSAIL_DESKTOP_DIAGNOSTICS"))fprintf(stderr,"Desktop render: %s\n",stage);
+}
 struct text_cache { char *value; int size, max_width, bold, scale, width, height; GLuint texture; unsigned long used; };
 static struct text_cache cache[128];
 static const char *vertex_source=
@@ -87,6 +90,7 @@ int gpu_begin(struct gpu_surface *surface,uint32_t background,int scale) {
         text_program=program("precision highp float; varying vec2 uv; uniform sampler2D glyph; uniform vec4 color;"
             "void main(){gl_FragColor=color*texture2D(glyph,uv).a;}");
         glGenBuffers(1,&buffer);eglSwapInterval(egl_display,1);
+        trace("base shaders ready");
     }
     glViewport(0,0,surface->width,surface->height);glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
     glClearColor(((background>>16)&255)/255.,((background>>8)&255)/255.,(background&255)/255.,1);glClear(GL_COLOR_BUFFER_BIT);
@@ -186,7 +190,9 @@ int gpu_image(const char *path,float x,float y,float size) {
         if(images[i].used<oldest->used)oldest=&images[i];
     }
     if(!entry) {
+        if(getenv("HARMOSAIL_DESKTOP_DIAGNOSTICS"))fprintf(stderr,"Desktop icon decode: %s\n",path);
         GdkPixbuf *source=gdk_pixbuf_new_from_file_at_scale(path,pixels,pixels,TRUE,NULL);if(!source)return 0;
+        trace("icon decoded");
         int w=gdk_pixbuf_get_width(source),h=gdk_pixbuf_get_height(source),channels=gdk_pixbuf_get_n_channels(source),stride=gdk_pixbuf_get_rowstride(source);
         if(w<1||h<1||w>pixels||h>pixels||(channels!=3&&channels!=4)){g_object_unref(source);return 0;}
         const unsigned char *input=gdk_pixbuf_read_pixels(source);
@@ -216,5 +222,7 @@ void gpu_clip(int x,int y,int w,int h) {
 }
 void gpu_unclip(void) { glDisable(GL_SCISSOR_TEST); }
 void gpu_present(struct gpu_surface *surface) {
+    trace("present begin");
     if(!eglSwapBuffers(egl_display,surface->egl)){fprintf(stderr,"Desktop EGL swap failed: 0x%x\n",eglGetError());exit(2);}
+    trace("present done");
 }
