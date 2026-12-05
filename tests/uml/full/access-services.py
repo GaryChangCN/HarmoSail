@@ -58,12 +58,16 @@ def verify(command, control, scratch, desktop_ready):
     fixture = '[Desktop Entry]\nType=Application\nName=000 HarmoSail Fixture\nExec=/bin/sh -c "printf launched > /tmp/hs-launch-result; exec mousepad /tmp/hs-launch-note > /tmp/hs-launch.log 2>&1"\nIcon=accessories-text-editor\nTerminal=false\n'
     encoded_fixture = base64.b64encode(fixture.encode()).decode()
     command('mkdir -p ~/.local/share/applications; printf %s ' + shlex.quote(encoded_fixture) + ' | base64 -d > ~/.local/share/applications/harmosail-fixture.desktop; printf sample > /tmp/hs-launch-note; echo HS_ENTRY_REGISTERED', rb'^HS_ENTRY_REGISTERED$')
-    command("sudo sed -i '2a export HARMOSAIL_DESKTOP_DIAGNOSTICS=1\\nexec 2>/tmp/hs-desktop-stderr.log' /run/harmosail/start-desktop; echo HS_DESKTOP_DIAGNOSTICS", rb'^HS_DESKTOP_DIAGNOSTICS$')
+    # Exercise the GLES 2.0 mobile compositor path. The software runner advertises
+    # newer GLES capabilities than the mobile Virgl renderer; this override is
+    # confined to the disposable test guest, never the distributed startup file.
+    command("sudo sed -i '2a export HARMOSAIL_DESKTOP_DIAGNOSTICS=1 MESA_GLES_VERSION_OVERRIDE=2.0\\nexec 2>/tmp/hs-desktop-stderr.log' /run/harmosail/start-desktop; echo HS_DESKTOP_DIAGNOSTICS", rb'^HS_DESKTOP_DIAGNOSTICS$')
     host_control('mode 640 480')
     host_control('desktop')
     command('/run/harmosail/start-app desktop >/tmp/desktop-start.log 2>&1 & sleep 2; echo HS_DESKTOP_REQUESTED', rb'^HS_DESKTOP_REQUESTED$')
     command('for i in $(seq 1 60); do test -S /run/user/1000/harmosail-wayland && break; sleep 1; done; test -S /run/user/1000/harmosail-wayland && echo HS_WAYLAND_READY', rb'^HS_WAYLAND_READY$')
     command('for i in $(seq 1 90); do test -s /run/user/1000/harmosail-desktop-renderer && break; sleep 1; done; test -s /run/user/1000/harmosail-desktop-renderer && echo HS_DESKTOP_PAINTED', rb'^HS_DESKTOP_PAINTED$')
+    command('grep -q "OpenGL ES 2.0" /run/user/1000/harmosail-desktop-renderer && echo HS_MOBILE_GLES_PROFILE', rb'^HS_MOBILE_GLES_PROFILE$')
     desktop_ready()
     shot = 'timeout 60 env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=harmosail-wayland weston-screenshooter -f /tmp/hs-capture.png >/tmp/hs-capture.log 2>&1'
     command(shot+'; test $? -ne 0 && grep -q unauthorized /tmp/hs-capture.log && echo HS_CAPTURE_DENIED', rb'^HS_CAPTURE_DENIED$')
