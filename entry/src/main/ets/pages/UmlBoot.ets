@@ -229,8 +229,24 @@ struct UmlBoot {
       Row() {
         Text('终端会话').fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground)
         Blank()
-        Button('完成').id('terminals-done').sessionKey(this.palette).backgroundColor(Color.Transparent).onClick(() => { this.terminalDrawer = false; })
-      }.width('100%').padding({ left: 20, right: 12, top: 12, bottom: 12 })
+        Button({ type: ButtonType.Normal }) {
+          Row({ space: 4 }) {
+            Stack() {
+              Rect().width(12).height(1.5).fill(this.palette.accent)
+              Rect().width(1.5).height(12).fill(this.palette.accent)
+            }.width(16).height(20).accessibilityLevel('no')
+            Text('新建').fontSize(14).fontWeight(FontWeight.Medium).fontColor(this.palette.accent)
+          }.justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+        }.id('terminal-new').height(32).padding({ left: 10, right: 10 }).borderRadius(8)
+          .backgroundColor(this.palette.raised).accessibilityText('新建终端')
+          .enabled(this.terminalItems.length < 8 && this.active)
+          .opacity(this.terminalItems.length < 8 && this.active ? 1 : 0.45)
+          .onClick(() => { this.sessions.create(); this.terminalDrawer = false; })
+        Button('完成', { type: ButtonType.Normal }).id('terminals-done').height(32)
+          .padding({ left: 10, right: 10 }).margin({ left: 6 }).borderRadius(8)
+          .fontSize(14).fontColor(this.palette.secondary).backgroundColor(Color.Transparent)
+          .onClick(() => { this.terminalDrawer = false; })
+      }.width('100%').alignItems(VerticalAlign.Center).padding({ left: 20, right: 12, top: 12, bottom: 12 })
       Divider().color(this.palette.border)
       Scroll() {
         Column({ space: 8 }) {
@@ -247,7 +263,15 @@ struct UmlBoot {
                   .backgroundColor(Color.Transparent).onClick(() => {
                     this.sessions.select(item.id); this.terminalDrawer = false;
                   })
-                Button('⋯').id('terminal-actions-' + item.id).sessionKey(this.palette).width(40).bindMenu([
+                Button({ type: ButtonType.Normal }) {
+                  Row({ space: 3 }) {
+                    ForEach([0, 1, 2], (_dot: number) => {
+                      Circle().width(3).height(3).fill(this.palette.secondary)
+                    })
+                  }.justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center).accessibilityLevel('no')
+                }.id('terminal-actions-' + item.id).width(32).height(32).padding(0).borderRadius(8)
+                  .responseRegion({ x: -4, y: -4, width: 40, height: 40 })
+                  .backgroundColor(Color.Transparent).accessibilityText(item.name + '，更多操作').bindMenu([
                   { value: '重命名', action: () => { this.renameTerminal = item.id; this.renameValue = item.name; } },
                   { value: '关闭终端', action: () => { this.sessions.checkClose(item.id); } }
                 ])
@@ -266,11 +290,6 @@ struct UmlBoot {
         }.width('100%').padding({ left: 16, right: 16, top: 12, bottom: 12 })
           .alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Start)
       }.id('terminal-session-list').layoutWeight(1).width('100%').align(Alignment.TopStart)
-      Row() {
-        Button('＋ 新建终端').id('terminal-new').sendKey(this.palette).width('100%')
-        .enabled(this.terminalItems.length < 8 && this.active)
-        .onClick(() => { this.sessions.create(); this.terminalDrawer = false; })
-      }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 20 })
     }.id('terminal-session-panel').width('100%').height('100%')
       .alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Start)
   }

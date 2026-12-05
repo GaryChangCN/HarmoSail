@@ -1,6 +1,39 @@
+import { KeyCode } from '@kit.InputKit';
 import { AppPalette, makePalette } from '../theme/Appearance';
 // SPDX-License-Identifier: GPL-2.0-only
-export const sessionHeaderHeight: number = 46;
+export const sessionHeaderHeight: number = 40;
+
+@Component
+struct HeaderIcon {
+  @StorageLink('appPalette') palette: AppPalette = makePalette('blue', true);
+  sessions: boolean = false;
+  controlId: string = '';
+  @Prop description: string = '';
+  activate: () => void = () => {};
+
+  build() {
+    Row() {
+      if (this.sessions) {
+        Column({ space: 3 }) {
+          ForEach([0, 1, 2], (_line: number) => {
+            Rect().width(18).height(2).radius(1).fill(this.palette.secondary)
+          })
+        }.accessibilityLevel('no')
+      } else {
+        SymbolGlyph($r('sys.symbol.gearshape')).fontSize(20).fontColor([this.palette.secondary])
+          .accessibilityLevel('no')
+      }
+    }.id(this.controlId).width(36).height(32).justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+      .responseRegion({ x: 0, y: -6, width: 36, height: 44 }).borderRadius(8)
+      .accessibilityLevel('yes').accessibilityRole(AccessibilityRoleType.BUTTON)
+      .accessibilityText(this.description).focusable(true).onClick(this.activate)
+      .onKeyEvent((event: KeyEvent) => {
+        if (event.keyCode !== KeyCode.KEYCODE_ENTER && event.keyCode !== KeyCode.KEYCODE_SPACE) return false;
+        if (event.type === KeyType.Down) this.activate();
+        return true;
+      })
+  }
+}
 
 @Component
 struct SessionSegment {
@@ -19,7 +52,7 @@ struct SessionSegment {
         .fontWeight(this.selected ? FontWeight.Bold : FontWeight.Medium)
         .fontColor(this.selected ? this.palette.selectedText : this.palette.muted)
         .borderRadius(7).backgroundColor(this.selected ? this.palette.selected : Color.Transparent)
-    }.id(this.controlId).width(this.segmentWidth).height(44).padding({ left: 2, right: 2 }).borderRadius(8)
+    }.id(this.controlId).width(this.segmentWidth).height(36).padding({ left: 2, right: 2 }).borderRadius(8)
       .backgroundColor(Color.Transparent).enabled(this.available)
       .accessibilityText(this.description).accessibilitySelected(this.selected).onClick(this.activate)
   }
@@ -64,7 +97,7 @@ export struct SessionHeader {
             segmentWidth: 51, description: '桌面', activate: this.selectDesktop })
         }
       }
-    }.height(44).width(inputModes ? 88 : 102)
+    }.height(36).width(inputModes ? 88 : 102)
   }
 
   build() {
@@ -75,9 +108,8 @@ export struct SessionHeader {
           .margin({ left: 4, right: 14 })
       }
       if (this.hasTerminals && !this.desktop) {
-        Button('☰', { type: ButtonType.Normal }).id('terminal-sessions').width(36).height(44)
-          .fontSize(19).padding(0).borderRadius(8).backgroundColor(Color.Transparent).fontColor(this.palette.secondary)
-          .accessibilityText('终端会话，' + this.terminalName).onClick(this.openTerminals)
+        HeaderIcon({ sessions: true, controlId: 'terminal-sessions',
+          description: '终端会话，' + this.terminalName, activate: this.openTerminals })
       }
       this.group(false)
       Blank()
@@ -87,7 +119,7 @@ export struct SessionHeader {
           .constraintSize({ maxWidth: this.availableWidth >= 600 ? 128 : 90 }).margin({ right: 6 })
       }
       if (this.desktop && this.showControls) {
-        Button('键盘', { type: ButtonType.Normal }).id('desktop-keyboard').height(40).width(44)
+        Button('键盘', { type: ButtonType.Normal }).id('desktop-keyboard').height(32).width(44)
           .fontSize(14).padding(0).borderRadius(8)
           .fontColor(this.keyboardOpen ? this.palette.selectedText : this.palette.secondary)
           .backgroundColor(this.keyboardOpen ? this.palette.selected : Color.Transparent)
@@ -103,11 +135,9 @@ export struct SessionHeader {
           }
         }
       }
-      Button({ type: ButtonType.Normal }) {
-        SymbolGlyph($r('sys.symbol.gearshape')).fontSize(20).fontColor([this.palette.secondary])
-      }.id('mobile-settings').width(44).height(44).padding(0).borderRadius(10)
-        .backgroundColor(Color.Transparent).accessibilityText('HarmoSail 菜单，' + this.status).onClick(this.openSettings)
-    }.height(sessionHeaderHeight).width('100%').padding({ left: 8, right: 4 }).backgroundColor(this.palette.background)
+      HeaderIcon({ controlId: 'mobile-settings', description: 'HarmoSail 菜单，' + this.status,
+        activate: this.openSettings })
+    }.alignItems(VerticalAlign.Center).height(sessionHeaderHeight).width('100%').padding({ left: 8, right: 4 }).backgroundColor(this.palette.background)
       .onAreaChange((_old: Area, area: Area) => { this.availableWidth = Number(area.width); })
   }
 }
