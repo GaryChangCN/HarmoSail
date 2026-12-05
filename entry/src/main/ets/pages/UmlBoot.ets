@@ -66,6 +66,7 @@ struct UmlBoot {
   @State sshMessage: string = '';
   @State sshKey: string = '';
   @State sshCommands: string = '';
+  @State sshFingerprint: string = '';
   @State terminalPipRequested: boolean = false;
   @State terminalPipText: string = '';
   @State terminalPipName: string = '';
@@ -89,6 +90,7 @@ struct UmlBoot {
   private sshChanged(state: SshState): void {
     this.sshBusy = state.busy;
     this.sshMessage = state.message;
+    this.sshFingerprint = state.fingerprint;
     if (state.busy) return;
     if (state.enabled && !state.message) {
       if (!guest.terminalSetSshForward(true)) {
@@ -1206,6 +1208,7 @@ struct UmlBoot {
         Text(this.sshCommands || '暂未取得网络地址，请连接 Wi-Fi 后重新进入此页。')
           .id('ssh-connection').fontFamily('monospace').fontSize(13).fontColor(this.palette.foreground)
           .copyOption(CopyOptions.LocalDevice).width('100%')
+        Text(this.sshFingerprint).fontSize(12).fontColor(this.palette.secondary).copyOption(CopyOptions.LocalDevice)
         this.menuText('电脑与手机需处于可互通的网络；多个地址中选择手机 Wi-Fi 地址。首次连接请核对主机指纹。')
       }
     } else if (this.settingsPage === 'performance') {

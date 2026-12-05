@@ -23,7 +23,7 @@ export class TerminalSession {
   }
 }
 
-export interface SshState { enabled: boolean; busy: boolean; message: string; }
+export interface SshState { enabled: boolean; busy: boolean; message: string; fingerprint: string; }
 
 export interface DesktopState { phase: string; app: string; }
 
@@ -34,6 +34,7 @@ export interface LinuxInfo {
 }
 
 interface BrokerEvent {
+  fingerprint?: string;
   enabled?: boolean;
   info?: LinuxInfo;
   phase?: string;
@@ -196,7 +197,7 @@ export class TerminalSessions {
 
   private event(event: BrokerEvent): void {
     if (event.kind === 'ssh') {
-      this.onSsh({ enabled: event.enabled === true, busy: event.busy === true, message: event.message ?? '' });
+      this.onSsh({ enabled: event.enabled === true, busy: event.busy === true, message: event.message ?? '', fingerprint: event.fingerprint ?? '' });
     } else if (event.kind === 'system_info' && event.info) {
       this.onSystemInfo(event.info);
     } else if (event.kind === 'desktop') {

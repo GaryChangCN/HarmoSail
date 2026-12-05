@@ -36,8 +36,9 @@ def verify(command, control, scratch):
     for pos in range(0, len(encoded), 1200):
         command('printf %s ' + shlex.quote(encoded[pos:pos+1200]) + ' >> /tmp/hs-ssh.b64; echo HS_UPLOAD_CHUNK', rb'^HS_UPLOAD_CHUNK$')
     command('base64 -d /tmp/hs-ssh.b64 > /tmp/ssh_service.py; echo HS_UPLOADED', rb'^HS_UPLOADED$')
+    command('test ! -e /etc/ssh/ssh_host_ed25519_key && echo HS_NO_BUNDLED_KEY', rb'^HS_NO_BUNDLED_KEY$')
     code = 'from ssh_service import SshService; SshService.apply(True, ' + repr(public) + ')'
-    command('cd /tmp; python3 -c ' + shlex.quote(code) + ' && echo HS_SSH_STARTED', rb'^HS_SSH_STARTED$')
+    command('cd /tmp; python3 -c ' + shlex.quote(code) + ' && echo HS_SSH_STARTED || cat ~/.local/state/harmosail/ssh-service.log', rb'^HS_SSH_STARTED$')
     host_control('ssh 1')
     options = ['ssh', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o', 'ConnectTimeout=15',
                '-o', 'StrictHostKeyChecking=accept-new', '-o', 'UserKnownHostsFile='+str(scratch/'known_hosts'),

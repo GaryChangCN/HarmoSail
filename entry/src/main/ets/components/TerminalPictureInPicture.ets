@@ -7,29 +7,39 @@ interface Preview {
   name: string;
   foreground: string;
   background: string;
+  scroller: Scroller;
 }
 
 @Builder
 function terminalPreview(value: Preview) {
   Column({ space: 6 }) {
     Text(value.name).fontSize(12).fontWeight(FontWeight.Bold).fontColor(value.foreground).width('100%')
-    Scroll() {
+    Scroll(value.scroller) {
       Text(value.text).fontSize(11).fontFamily('monospace').fontColor(value.foreground)
-        .width('100%').copyOption(CopyOptions.LocalDevice)
+        .width('100%')
     }.layoutWeight(1).width('100%').align(Alignment.BottomStart)
   }.padding(12).width('100%').height('100%').backgroundColor(value.background)
 }
 
 class TerminalPreviewController extends NodeController {
   private node?: BuilderNode<[Preview]>;
-  value: Preview = { text: '', name: '终端', foreground: '#FFFFFF', background: '#111111' };
+  scroller: Scroller = new Scroller();
+  private scrollTimer: number = -1;
+  value: Preview = { text: '', name: '终端', foreground: '#FFFFFF', background: '#111111', scroller: this.scroller };
   makeNode(context: UIContext): FrameNode | null {
     this.node = new BuilderNode<[Preview]>(context);
     this.node.build(wrapBuilder(terminalPreview), this.value);
     return this.node.getFrameNode();
   }
-  refresh(value: Preview): void { this.value = value; this.node?.update(value); }
-  release(): void { this.node?.dispose(); this.node = undefined; }
+  refresh(value: Preview): void {
+    this.value = value; this.node?.update(value);
+    if (this.scrollTimer >= 0) clearTimeout(this.scrollTimer);
+    this.scrollTimer = setTimeout(() => { this.scrollTimer = -1; this.scroller.scrollEdge(Edge.Bottom); }, 0);
+  }
+  release(): void {
+    if (this.scrollTimer >= 0) clearTimeout(this.scrollTimer);
+    this.node?.dispose(); this.node = undefined;
+  }
 }
 
 @Component
@@ -45,7 +55,7 @@ export struct TerminalPictureInPicture {
   private disposed: boolean = false;
 
   private refresh(): void {
-    this.preview.refresh({ text: this.text, name: this.name, foreground: this.foreground, background: this.background });
+    this.preview.refresh({ text: this.text, name: this.name, foreground: this.foreground, background: this.background, scroller: this.preview.scroller });
   }
 
   private async start(): Promise<void> {

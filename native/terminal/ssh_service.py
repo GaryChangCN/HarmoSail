@@ -3,6 +3,7 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
+from pathlib import Path
 import subprocess
 
 # The console user already has sudo. Keep all privileged paths and commands fixed,
@@ -49,6 +50,7 @@ subprocess.run(['systemctl', 'stop', unit], stdout=subprocess.DEVNULL, stderr=su
 subprocess.run(['systemctl', 'reset-failed', unit], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
 run(['systemd-run', '--quiet', '--collect', '--unit=harmosail-ssh', '--property=Type=exec', '--property=KillMode=control-group', '/usr/sbin/sshd', '-D', '-e', '-f', str(config)])
 run(['systemctl', 'is-active', '--quiet', unit])
+print(run(['ssh-keygen', '-lf', '/etc/ssh/ssh_host_ed25519_key.pub']).stdout.decode().strip())
 '''
 
 
@@ -72,6 +74,7 @@ class SshService:
     def __init__(self):
         self.enabled = False
         self.message = ''
+        self.fingerprint = ''
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.job = None
         self.requested = False
@@ -97,24 +100,28 @@ class SshService:
                                 input=json.dumps(dict(enabled=enabled, key=key)), text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=100)
         if result.returncode:
+            state = Path.home()/'.local/state/harmosail'
+            state.mkdir(parents=True, exist_ok=True, mode=0o700)
+            (state/'ssh-service.log').write_text(result.stderr)
             if enabled:
                 subprocess.run(['sudo', '-n', 'python3', '-c', ROOT_HELPER],
                                input=json.dumps(dict(enabled=False, key='')), text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=35)
             # Do not forward sshd paths, keys or logs to public diagnostics.
             raise RuntimeError('SSH 服务切换失败，请确认系统已安装 openssh-server')
+        return result.stdout.strip() if enabled else ''
 
     def poll(self):
         if self.job is not None and self.job.done():
             try:
-                self.job.result()
+                self.fingerprint = self.job.result() or ''
                 self.enabled = self.requested
             except Exception:
                 self.message = 'SSH 服务切换失败，请重试；旧系统盘可能需要安装 openssh-server'
             self.job = None
 
     def snapshot(self):
-        return dict(enabled=self.enabled, busy=self.job is not None, message=self.message)
+        return dict(enabled=self.enabled, busy=self.job is not None, message=self.message, fingerprint=self.fingerprint)
 
     def close(self):
         self.executor.shutdown(wait=False, cancel_futures=True)
