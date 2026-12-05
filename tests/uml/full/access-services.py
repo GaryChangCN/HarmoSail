@@ -3,6 +3,7 @@
 import base64
 from pathlib import Path
 import shlex
+import select
 import socket
 import subprocess
 import time
@@ -52,7 +53,19 @@ def verify(command, control, scratch, desktop_ready):
     subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(wrong)], check=True)
     denied = options.copy();denied[denied.index(str(key))] = str(wrong)
     assert subprocess.run(denied + ['true'], capture_output=True, timeout=45).returncode != 0
-    command("python3 -c 'from ssh_service import SshService; SshService.apply(False, \"\")' && echo HS_SSH_STOPPED", rb'^HS_SSH_STOPPED$')
+    active = subprocess.Popen(options + ['echo $$ > /tmp/hs-ssh-session.pid; echo HS_SSH_CONNECTED; exec sleep 120'],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        if not select.select([active.stdout], [], [], 30)[0] or active.stdout.readline() != b'HS_SSH_CONNECTED\n':
+            raise RuntimeError('Persistent SSH session did not start')
+        command("python3 -c 'from ssh_service import SshService; SshService.apply(False, \"\")' && echo HS_SSH_STOPPED", rb'^HS_SSH_STOPPED$')
+        if active.wait(timeout=15) == 0:
+            raise RuntimeError('SSH session completed instead of being terminated')
+        command('! kill -0 "$(cat /tmp/hs-ssh-session.pid)" 2>/dev/null && echo HS_SSH_SESSION_TERMINATED', rb'^HS_SSH_SESSION_TERMINATED$')
+    finally:
+        if active.poll() is None:
+            active.kill()
+        active.communicate(timeout=5)
     host_control('ssh 0')
     port_closed()
     fixture = '[Desktop Entry]\nType=Application\nName=000 HarmoSail Fixture\nExec=/bin/sh -c "printf launched > /tmp/hs-launch-result; exec mousepad /tmp/hs-launch-note > /tmp/hs-launch.log 2>&1"\nIcon=accessories-text-editor\nTerminal=false\n'

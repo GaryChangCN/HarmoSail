@@ -28,6 +28,17 @@ run(['ssh-keygen', '-l', '-f', str(key)])
 if not pathlib.Path('/etc/ssh/ssh_host_ed25519_key').exists():
     run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', '/etc/ssh/ssh_host_ed25519_key'])
 pathlib.Path('/run/sshd').mkdir(mode=0o755, exist_ok=True)
+# Keep SSH children in this service's cgroup. The ordinary SSH PAM session
+# stack moves them into logind scopes that survive stopping the service.
+# Retain the system authentication/account checks and session limits.
+pathlib.Path('/etc/pam.d/harmosail-ssh').write_text(''' + repr('''@include common-auth
+account required pam_nologin.so
+@include common-account
+session required pam_loginuid.so
+session required pam_limits.so
+@include common-session-noninteractive
+@include common-password
+''') + r''')
 config = root/'sshd_config'
 config.write_text(''' + repr('''Port 22
 ListenAddress 10.0.2.15
@@ -41,6 +52,7 @@ PubkeyAuthentication yes
 AuthenticationMethods publickey
 PermitEmptyPasswords no
 UsePAM yes
+PAMServiceName harmosail-ssh
 StrictModes yes
 AllowAgentForwarding no
 X11Forwarding no
