@@ -7,8 +7,8 @@ FEATURES = [('Debian, ready to use',
  ('A Linux desktop, drawn on the GPU',
   '由 GPU 绘制的 Linux 桌面',
   'A Wayland client inside Debian draws the wallpaper, shortcuts, taskbar and Files window with EGL/OpenGL '
-  'ES and Virgl. Weston manages Linux application windows.',
-  'Debian 中的 Wayland 客户端通过 EGL/OpenGL ES 和 Virgl 绘制壁纸、图标、任务栏和文件窗口，Weston 管理 Linux 应用窗口。'),
+  'ES and Virgl. Weston manages Linux application windows; standard .desktop entries add application icons.',
+  'Debian 中的 Wayland 客户端通过 EGL/OpenGL ES 和 Virgl 绘制壁纸、图标、任务栏和文件窗口，Weston 管理 Linux 应用窗口；标准 .desktop 文件可添加应用图标。'),
  ('One system, multiple terminals',
   '同一个系统，多个终端',
   'Open the side button to create, rename, close and switch independent PTY shells in a bottom sheet. '
@@ -21,6 +21,26 @@ FEATURES = [('Debian, ready to use',
   'inner and cover displays use physical-pixel modes; maximized windows follow folding without restarting '
   'the desktop.',
   '窗口可最大化、还原、拖动标题栏，并在鼠标模式下拖动边缘缩放。Pura X Max 内外屏使用物理像素分辨率，最大化窗口随折叠调整，桌面进程不必重启。'),
+ ('Add your Linux applications',
+  '添加自己的 Linux 应用',
+  'Install standard .desktop entries in the user or system applications directory. The desktop discovers names '
+  'and icons, launches applications, and refreshes when entries change. Web applications still need a browser or runtime.',
+  '将标准 .desktop 文件放入用户或系统应用目录，桌面即可发现应用名称和图标、启动应用，并随文件变更刷新。Web 应用仍需浏览器或相应运行环境。'),
+ ('Window mode follows your view',
+  '窗口化跟随当前视图',
+  'Open picture-in-picture from Terminal to watch the selected terminal’s live output without starting Weston. '
+  'Return to the app to type. From Desktop, window mode shows the Linux desktop.',
+  '在终端开启画中画，即可查看当前终端的实时输出，无需启动 Weston；输入时返回应用。在桌面开启窗口化，则显示 Linux 桌面。'),
+ ('SSH access you control',
+  '按需开启 SSH 访问',
+  'Enable SSH in Network settings and add your public key to connect as the Debian user through port 2222. '
+  'Check the displayed host fingerprint. Access starts disabled; turning it off also disconnects active SSH sessions.',
+  '在「网络」设置中添加公钥并开启 SSH，通过 2222 端口以 Debian 用户连接，可核对页面显示的主机指纹。每次启动 Linux 默认关闭；关闭开关也会断开已有 SSH 会话。'),
+ ('Desktop capture by permission',
+  '桌面截图由你授权',
+  'Allow Linux desktop capture in Permissions settings for the current session. Capture is disabled by default '
+  'and blocked again when permission is revoked. This permission does not expose other HarmonyOS applications.',
+  '在「权限」设置中授权当前会话的 Linux 桌面截图，默认关闭，撤销后再次禁止截图。此权限不开放其他鸿蒙应用的画面。'),
  ('Touch, trackpad and the host keyboard',
   '触摸、鼠标与鸿蒙键盘',
   'Use direct touch or a trackpad: tap to click, double-tap and hold to drag, and long press for a right '
@@ -83,7 +103,25 @@ ROADMAP = [('Application startup performance',
   'shipping features. Android work remains deferred while Linux is developed.',
   '改善宿主键盘、GPU、音频和应用兼容性。用户态 JIT、Wine／Proton 尚非可用发行功能；当前聚焦 Linux，Android 暂缓。')]
 
-CHANGES = [('2026-12-05',
+CHANGES = [('2026-12-06',
+  'SSH and desktop capture controls',
+  'SSH 与桌面截图授权',
+  'Add public-key SSH access with connection instructions and a host fingerprint, plus a separate desktop capture '
+  'permission. Both start disabled. Turning SSH off also terminates existing sessions; revoking capture blocks subsequent requests.',
+  '设置中新增公钥 SSH 访问、连接说明与主机指纹，以及独立的桌面截图授权，两项启动时均默认关闭。关闭 SSH 会断开已有连接；撤销截图授权后禁止后续截图。', ''),
+ ('2026-12-06',
+  'Terminal window mode and application entries',
+  '终端窗口化与应用入口',
+  'Terminal picture-in-picture follows live output without starting the graphical desktop; return to the app for input. '
+  'Discover and launch standard .desktop applications with their icons, and refresh entries as they change.',
+  '终端画中画显示实时输出，不再为终端窗口化启动图形桌面，输入时返回应用。桌面支持标准 .desktop 应用的图标显示、启动和动态刷新。', ''),
+ ('2026-12-06',
+  'Settings polish and rendering compatibility',
+  '设置细节与图形兼容性',
+  'Add a GitHub Issues feedback link and a compact Settings back control. Restrict unsupported Virgl persistent '
+  'buffer mapping capabilities to prevent black desktop rendering on affected hosts.',
+  '增加 GitHub Issues 反馈入口，统一设置返回控件的紧凑样式。限制 Virgl 不支持的持久缓冲区映射能力，修复受影响宿主上的桌面黑屏。', ''),
+ ('2026-12-05',
   'Complete Kernarium by default',
   '默认使用完整 Kernarium',
   'Use one complete Kernarium ARM64 userspace engine while retaining UML and Debian. Remove the mixed-backend '
