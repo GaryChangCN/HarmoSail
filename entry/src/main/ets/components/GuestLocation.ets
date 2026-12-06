@@ -52,6 +52,11 @@ export struct GuestLocation {
     const granted = abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
     let approximate = true;
     try {
+      if (manager.checkAccessTokenSync(token, 'ohos.permission.APPROXIMATELY_LOCATION') !== granted) {
+        this.sharing = false;
+        this.stop();
+        return;
+      }
       approximate = manager.checkAccessTokenSync(token, 'ohos.permission.LOCATION') !== granted;
     } catch (_) {
       this.sharing = false;

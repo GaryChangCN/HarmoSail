@@ -57,5 +57,7 @@ python3 tests/uml/full/kernarium-debian.py "$RUNNER_TEMP/uml/run-full" \
     if [[ "$disk" == *.img ]]; then sgdisk --verify "$disk"; fi
     zstd -T0 --rm "$disk"
 )
-python3 scripts/uml_hap.py --artifact "$RUNNER_TEMP/uml/artifact" --ndk "$ndk" --desktop-starter "$work/starter" --unsigned
+package_args=()
+if [[ "${HARMOSAIL_RELEASE_APP:-false}" == true ]]; then package_args+=(--release-app); fi
+python3 scripts/uml_hap.py --artifact "$RUNNER_TEMP/uml/artifact" --ndk "$ndk" --desktop-starter "$work/starter" --unsigned "${package_args[@]}"
 exit "$guest_status"

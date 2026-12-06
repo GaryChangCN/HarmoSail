@@ -1,5 +1,6 @@
 {
   "src": [
+    "pages/Privacy",
     "pages/Index",
     "pages/UmlBoot",
     "pages/StartupDisks"

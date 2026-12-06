@@ -9,6 +9,8 @@ python3 -m http.server --bind 127.0.0.1 --directory .work/site-preview
 
 The Pages workflow uploads the generated HTML, CSS, JavaScript, sitemap and public assets. Edit shared feature and milestone descriptions in `website/content.py`.
 
+Both `privacy.html` and `zh/privacy.html` render the same Chinese policy shipped in `entry/src/main/resources/rawfile/privacy-policy.json`. Edit that source to keep the offline app and public policy consistent. Policy changes also trigger the Pages workflow on main. Deployment is required before using the public URL in store metadata.
+
 ## Device artwork
 
 The gallery includes the GPU Linux desktop and floating Files window on the unfolded display, plus the terminal, session switcher, appearance settings and desktop home on the cover display.

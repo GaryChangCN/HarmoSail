@@ -4,12 +4,14 @@ import { window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { beginLinuxBackground, cancelLinuxBackground, returnToLinuxForeground } from '../runtime/LinuxBackground';
 import guest from 'libharmosail.so';
+import { hasPrivacyConsent } from '../privacy/PrivacyPolicy';
 
 export default class EntryAbility extends UIAbility {
   private page: string = 'pages/Index';
 
   onCreate(want: Want): void {
     initializeAppearance(this.context);
+    AppStorage.setOrCreate<boolean>('umlMicWanted', false);
     const backend = String(want.parameters?.backend ?? '');
     if (guest.hasNativeLinux() && backend !== 'rv32' && backend !== 'checkpoint') {
       this.page = backend === 'disks' ? 'pages/StartupDisks' : 'pages/UmlBoot';
@@ -22,7 +24,8 @@ export default class EntryAbility extends UIAbility {
     }
   }
   onWindowStageCreate(stage: window.WindowStage): void {
-    stage.loadContent(this.page).then(async () => {
+    AppStorage.setOrCreate<string>('privacyDestination', this.page);
+    stage.loadContent(hasPrivacyConsent(this.context) ? this.page : 'pages/Privacy').then(async () => {
       applyAppearance(this.context);
     }, (error: Error) => {
       hilog.error(0x1001, 'HarmoSail', 'Page load failed: %{public}s', error.message);

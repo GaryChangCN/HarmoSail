@@ -2,7 +2,7 @@ name: Publish HarmoSail website
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'scripts/build-website.py', '.github/workflows/pages.yml']
+    paths: ['website/**', 'scripts/build-website.py', 'entry/src/main/resources/rawfile/privacy-policy.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

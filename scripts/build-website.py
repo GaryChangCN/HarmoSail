@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render the bilingual GitHub Pages site using the Python standard library."""
 import argparse
+import json
 from html import escape
 from pathlib import Path
 import shutil
@@ -17,12 +18,14 @@ REPO = 'https://github.com/GaryChangCN/HarmoSail'
 SOURCE_BRANCH = REPO + '/blob/main/'
 UPSTREAM = 'https://github.com/imxieyi/Kernarium'
 PAGES = {'index': ('Overview', '概览'), 'features': ('Features', '功能'),
-         'roadmap': ('Roadmap', '路线图'), 'changelog': ('Changelog', '更新记录')}
+         'roadmap': ('Roadmap', '路线图'), 'changelog': ('Changelog', '更新记录'),
+         'privacy': ('Privacy', '隐私政策')}
 DESCRIPTIONS = {
     'index': ('Debian 13, multiple terminals and an on-demand GPU desktop on HarmonyOS, inspired by Kernarium and using parts of its implementation.', '受 Kernarium 启发并使用其部分实现，在鸿蒙上使用 Debian 13、多会话终端和按需启动的 GPU 桌面。'),
     'features': ('Features in the current development build; phone captures from Pura X Max.', '当前开发版功能与 Pura X Max 真机画面。'),
     'roadmap': ('Planned improvements to performance, window management and compatibility.', '性能、窗口管理与兼容性的后续改进方向。'),
     'changelog': ('Selected milestones from the public source history.', '功能更新、体验改进与问题修复。'),
+    'privacy': ('HarmoSail privacy policy, permissions and contact information (Chinese).', 'HarmoSail 隐私政策、权限用途和联系方式。'),
 }
 COMMAND = 'git clone \\\n  https://github.com/GaryChangCN/HarmoSail.git\ncd HarmoSail'
 
@@ -85,6 +88,15 @@ class Page:
 
     def details(self):
         t = self.t
+        if self.name == 'privacy':
+            policy = json.loads((SOURCE.parent/'entry/src/main/resources/rawfile/privacy-policy.json').read_text())
+            content = ''.join('<section><h2>' + escape(section['title']) + '</h2>' +
+                ''.join('<p>' + escape(paragraph) + '</p>' for paragraph in section['body'].split('\n\n')) +
+                '</section>' for section in policy['sections'])
+            return ('<article class="wrap detail privacy-policy" lang="zh-CN"><h1>' + escape(policy['title']) +
+                '</h1><p>更新／生效日期：' + escape(policy['version']) + '</p><p>开发者：' +
+                escape(policy['operator']) + '</p><p>隐私联系邮箱：' +
+                link('mailto:' + policy['contact'], policy['contact']) + '</p>' + content + '</article>')
         if self.name == 'changelog':
             rows = [(date + ' · ' + t(en,zh), t(a,b), link(REPO+'/commit/'+sha,sha+' ↗') if sha else link(SOURCE_BRANCH+'CHANGELOG.md', t('Changelog','更新记录'))) for date,en,zh,a,b,sha in CHANGES]
             source = link(REPO+'/commits/main/',t('Full commit history ↗','完整提交历史 ↗'),'detail-link')
@@ -107,7 +119,7 @@ class Page:
             en_url=BASE+path,zh_url=BASE+'zh/'+path,prefix=self.prefix,repo=REPO,source=SOURCE_BRANCH,upstream=UPSTREAM,
             skip=t('Skip to content','跳至正文'),navigation=t('Project navigation','项目导航'),nav=''.join(nav),
             alternate=t('zh/','../')+self.file,otherlang=t('zh-CN','en'),switch=t('中文','EN'),
-            main=self.home() if self.name=='index' else self.details(),notices=t('Third-party notices','第三方声明'),issues=t('Issues','反馈'))
+            main=self.home() if self.name=='index' else self.details(),notices=t('Third-party notices','第三方声明'),issues=t('Issues','反馈'),privacy=t('Privacy','隐私政策'))
 
 
 def main():

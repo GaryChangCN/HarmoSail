@@ -97,7 +97,9 @@ def desktop_resources(artifact):
         shutil.rmtree(directory)
 
 
-def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=False):
+def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=False, release_app=False):
+    if release_app and (not unsigned or not desktop_starter or android_boot):
+        raise ValueError('Release APP requires --unsigned and --desktop-starter, without Android')
     output = HAP.with_name("HarmoSail-unsigned.hap") if unsigned else HAP
     sdk = artifact / 'full/sdk'
     subprocess.run(['shasum', '-a', '256', '-c', 'SHA256SUMS'], cwd=artifact,
@@ -159,7 +161,7 @@ def build(artifact, ndk, android_boot=None, desktop_starter=None, *, unsigned=Fa
     if not (sdk/'virtio').is_dir():
         virtio_lib.unlink(missing_ok=True)
     with desktop_resources(desktop_starter) as desktop_digest:
-        subprocess.run([ROOT/'scripts/build.sh'], check=True)
+        subprocess.run([ROOT/'scripts/build.sh', 'release-app' if release_app else 'debug-hap'], check=True)
     with ZipFile(output) as hap:
         desktop_path = 'resources/rawfile/desktop/' + DESKTOP_FILE
         if desktop_digest:
@@ -214,6 +216,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     add_build_arguments(parser)
     parser.add_argument("--unsigned", action="store_true", help="verify the unsigned HAP for offline signing")
+    parser.add_argument('--release-app', action='store_true', help='build a full Release APP for local distribution signing')
     args = parser.parse_args()
-    build(args.artifact.resolve(), args.ndk, args.android_boot, args.desktop_starter, unsigned=args.unsigned)
-    print(HAP.with_name("HarmoSail-unsigned.hap") if args.unsigned else HAP)
+    build(args.artifact.resolve(), args.ndk, args.android_boot, args.desktop_starter,
+          unsigned=args.unsigned, release_app=args.release_app)
+    print(ROOT/'build/outputs/default/HarmoSail-unsigned.app' if args.release_app else
+          (HAP.with_name("HarmoSail-unsigned.hap") if args.unsigned else HAP))

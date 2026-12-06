@@ -81,3 +81,6 @@ footer div { gap: 18px; flex-wrap: wrap; font-size: .86rem; color: var(--muted);
   .gallery { grid-template-columns: 1fr; gap: 24px; } .gallery a { padding: 12px; height: auto; } .gallery img { height: auto; max-height: 360px; }
   .row { gap: 10px; } .card { padding: 19px; } footer { align-items: flex-start; }
 }
+.privacy-policy { max-width: 860px; }
+.privacy-policy section { margin-top: 2rem; }
+.privacy-policy p { line-height: 1.85; overflow-wrap: anywhere; }

@@ -1056,7 +1056,7 @@ struct UmlBoot {
 
   private menuBack(): void {
     this.settingsPage = this.settingsPage === 'license' ? 'licenses' :
-      (this.settingsPage === 'licenses' ? 'about' : ('home'));
+      (this.settingsPage === 'licenses' || this.settingsPage === 'privacy' ? 'about' : ('home'));
     if (this.settingsPage === 'home') {
       setTimeout(() => { this.menuScroller.scrollTo({ xOffset: 0, yOffset: this.menuOffset }); }, 0);
     } else this.detailScroller.scrollTo({ xOffset: 0, yOffset: 0 });
@@ -1075,6 +1075,7 @@ struct UmlBoot {
       case 'permissions': return '权限';
       case 'diagnostics': return '诊断';
       case 'about': return '关于 HarmoSail';
+      case 'privacy': return '隐私政策';
       case 'licenses': return '第三方开源软件';
       case 'license': return '许可证与声明';
       default: return 'HarmoSail';
@@ -1272,7 +1273,8 @@ struct UmlBoot {
       }.width('100%')
       this.menuText('允许当前 Debian 用户的程序（包括 DSH）截取 Linux 桌面，不包含鸿蒙其他应用。关闭后拒绝新截图，已生成的图片不会删除。每次启动 Linux 默认关闭。')
       this.sectionTitle('设备访问')
-      this.menuText('仅在你启用相应功能后申请系统权限。授权状态以系统弹窗和实际设备可用性为准。')
+      this.menuText('麦克风：允许前台 Linux 录音程序读取声音。位置共享：向 Linux 定位设备提供经纬度、时间和精度；只允许大致位置也可使用。Linux 程序可能保存或按你的指令发送这些数据。')
+      this.menuText('仅点击开启后才申请系统权限，拒绝不影响终端和桌面。每次启动默认关闭；离开此页或进入后台停止输入。也可在鸿蒙系统应用权限设置中撤销授权。')
       if (this.supportsMic) { GuestMicrophone() }
       if (this.gnssPower >= 0) { GuestLocation({ powered: this.gnssPower === 1 }) }
       if (!this.supportsMic && this.gnssPower < 0) this.menuText('当前会话未启用麦克风或位置设备。')

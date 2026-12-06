@@ -25,6 +25,7 @@ entry/libs/arm64-v8a/libharmosail_android.so
 *.pem
 *.key
 *.hap
+*.app
 *.cms
 *.ext4
 *.img.zst

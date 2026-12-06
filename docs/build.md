@@ -67,6 +67,67 @@ Set `TARGET` to your own device. An upgrade must retain bundle name and signing 
 
 覆盖安装须保留包名与签名身份。可写层默认 2 GiB，可扩容到 4／8 GiB；安装总占用还包括 HAP 和只读系统。已有用户磁盘的升级方式见[桌面指南](mobile-desktop.md)。
 
+## Release APP / 应用市场发布包
+
+应用市场使用 Release 类型的 `.app`。调试 HAP 不能通过修改扩展名用于发布。发布配置与调试配置分开保存；本流程不会上传应用到市场，也不会在 CI 中使用签名私钥。
+
+### 从干净检出构建
+
+完成前述接收证书和工具链配置后，在包含所需源码改动的提交上运行：
+
+```sh
+gh workflow run arm64-uml.yml --ref YOUR_RELEASE_REF -f release_app=true
+```
+
+`release_app=true` 已包含完整手机应用构建，不必同时设置 `phone_hap`。工作流重新构建 ARM64 原生库及干净 Debian，校验内核、根盘、随包权限与隐私政策，然后加密交付 APP 和 HAP。所有模块采用 Release 模式；完整组件、政策和版本校验失败时不交付正式工件。不要把本机使用过的磁盘放入安装包。
+
+下载成功运行的加密工件，在本机解密并检查：
+
+```sh
+mkdir -p .work/release
+gh run download "$RUN_ID" -n harmosail-release-app-sealed -D .work/release
+openssl cms -decrypt -binary -inform DER -in .work/release/release-app.cms \
+  -recip .local/transfer/cert.pem -inkey .local/transfer/key.pem \
+  -out .work/release/HarmoSail.app
+python3 scripts/check-release-app.py .work/release/HarmoSail.app
+```
+
+检查时使用与 Actions 工件对应的源码检出。检查器核对 Release 标记、包名、版本、设备类型、权限、政策一致性、完整版必需组件和包体大小，并输出 SHA-256；它不替代密码学签名验证、第三方许可核对和应用市场审核。
+
+### 本地发布签名
+
+先在 HarmonyOS 开发者中心创建包名为 `org.harmosail.linux` 的应用，申请发布证书和发布 Profile。使用对应的本地密钥库 `.p12`、证书 `.cer` 和 Profile `.p7b`，不要混用调试材料。
+
+在 DevEco Studio 26.0.0 及以上版本中，把已检查的 APP 放到该工程 `build/outputs/default/`。通过 `Build → Upload Product → Distribute App → Custom` 选择手动签名 `Manually manage signing`，导入发布证书和 Profile。该向导后续的上传属于真实发布操作，应在本机审阅软件包后执行。若需要用命令行离线签名，使用所安装 SDK 的 `hap-sign-tool.jar sign-app`，再用 `verify-app` 核验；参数以该版本工具的帮助为准，密码通过本机安全方式提供，不写入脚本或日志。
+
+本机已按完整构建流程准备好原生库和桌面资源时，可以直接执行：
+
+```sh
+scripts/build.sh release-app
+```
+
+该命令执行 `assembleApp --mode project -p product=default -p buildMode=release`。仅准备 RV32 测试镜像的普通源码检出缺少完整 ARM64 资源，不能通过发布包检查。开发调试仍使用 `scripts/build.sh`。
+
+若需要在 Hvigor 构建阶段签名，可将 DevEco 生成的 `app.signingConfigs` 数组单独保存为已忽略的 `.local/release-signing.json`；项目内仍保持 `signingConfigs: []`。Release 只读取该文件，Debug 只读取 `.local/debug-signing.json`。签名后重新运行 APP 检查和签名验证，不将 `.app`、签名文件或包含密码的配置提交到仓库。
+
+官方参考：[发布应用与签名](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-publish-app/)、[软件包要求](https://developer.huawei.com/consumer/cn/doc/App/agc-help-release-app-prepare-0000002306311921/)。
+
+### 隐私政策与权限
+
+`entry/src/main/resources/rawfile/privacy-policy.json` 是应用离线页面与官网 `privacy.html`、`zh/privacy.html` 的共同来源。更新信息处理方式时同步调整正文和版本日期，版本变化后应用会重新展示同意页面。官网仍需按现有 Pages 发布流程部署，源码改动不会自动让线上地址生效。
+
+首次同意前不启动 Linux。拒绝会退出应用；普通终端与桌面不依赖位置、麦克风授权。开发者和联系信息须与上架资料一致，发布检查会拒绝缺失字段和明显占位内容。
+
+| 权限 | 实际用途 | 申请时机 |
+| --- | --- | --- |
+| INTERNET | Linux 用户态网络、用户配置的软件源与服务 | 系统普通权限；Linux 在阅读同意政策后启动 |
+| GET_NETWORK_INFO | 宿主当前网络与 DNS 配置 | 网络后端运行时 |
+| APPROXIMATELY_LOCATION | Linux GNSS 接收器的大致位置 | 用户开启位置共享时请求，前台且有读者才订阅 |
+| LOCATION | Linux GNSS 接收器的精确位置 | 与大致位置一起请求，可仅允许大致位置 |
+| MICROPHONE | Linux 录音设备输入 | 用户开启麦克风时请求，仅前台启用 |
+
+桌面截图是应用内对 Linux 桌面的授权，不申请鸿蒙屏幕录制权限。SSH 默认关闭，由用户配置公钥并主动启用。敏感权限的拒绝、撤销、后台切换及首次同意流程按[验收说明](verification.md#隐私与发布包)验证。
+
 ## Standalone Debian disk / 独立 Debian 根盘
 
 ```sh

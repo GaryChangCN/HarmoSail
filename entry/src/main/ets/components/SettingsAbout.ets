@@ -2,6 +2,10 @@ import { AppPalette, makePalette } from '../theme/Appearance';
 // SPDX-License-Identifier: GPL-2.0-only
 import { bundleManager, common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
+import guest from 'libharmosail.so';
+import { PrivacyContent } from './PrivacyContent';
+import { savePrivacyConsent } from '../privacy/PrivacyPolicy';
+import { cancelLinuxBackground } from '../runtime/LinuxBackground';
 
 interface LicenseFile {
   path: string;
@@ -67,6 +71,30 @@ export struct SettingsAbout {
     });
   }
 
+  private withdraw(): void {
+    this.getUIContext().showAlertDialog({
+      title: '撤回同意并退出',
+      message: '这会结束当前 Linux 会话。请先保存文件并在终端执行 sync；已保存的磁盘不会删除，下次打开需重新阅读同意。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '撤回并退出', action: async () => {
+        const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+        try {
+          await savePrivacyConsent(context, '');
+          guest.terminalSetMicrophone(false);
+          guest.terminalClearLocation();
+          AppStorage.setOrCreate<boolean>('umlForeground', false);
+          cancelLinuxBackground();
+          guest.terminalStop();
+          guest.stop();
+          await this.getUIContext().getRouter().replaceUrl({ url: 'pages/Privacy' });
+          await context.terminateSelf();
+        } catch (_) {
+          this.getUIContext().getPromptAction().showToast({ message: '操作未完成，请重试或关闭应用' });
+        }
+      } }
+    });
+  }
+
   @Builder
   linkRow(title: string, subtitle: string, id: string, action: () => void) {
     Button() {
@@ -89,6 +117,8 @@ export struct SettingsAbout {
         Text(this.version).id('about-version').fontSize(13).fontColor(this.palette.muted)
         Text('灵感来源于 imxieyi 的 Kernarium，在鸿蒙上运行 Linux。感谢上游作者与所有开源贡献者。')
           .fontSize(14).fontColor(this.palette.secondary).width('100%').lineHeight(22)
+        this.linkRow('隐私政策', '离线查看信息处理说明、权限用途与联系方式', 'about-privacy',
+          () => { this.page = 'privacy'; })
         this.linkRow('开源仓库', 'GitHub · GaryChangCN/HarmoSail', 'about-source',
           () => this.open('https://github.com/GaryChangCN/HarmoSail'))
         this.linkRow('项目官网', '使用说明与项目介绍', 'about-website',
@@ -99,6 +129,10 @@ export struct SettingsAbout {
           () => { this.page = 'licenses'; })
         this.linkRow('许可证与分发说明', 'HarmoSail · GPL-2.0-only；各组件适用各自许可', 'about-distribution',
           () => this.open('https://github.com/GaryChangCN/HarmoSail/blob/main/docs/third-party.md'))
+      } else if (this.page === 'privacy') {
+        PrivacyContent()
+        Button('撤回同意并退出').id('privacy-withdraw').width('100%')
+          .backgroundColor(this.palette.raised).fontColor(this.palette.foreground).onClick(() => this.withdraw())
       } else if (this.page === 'licenses') {
         Text('以下声明直接读取自当前安装包，可离线查看与复制。').fontSize(14).fontColor(this.palette.secondary).width('100%')
         ForEach(this.licenses, (file: LicenseFile) => {

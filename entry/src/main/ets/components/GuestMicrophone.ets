@@ -2,7 +2,7 @@ import { AppPalette, makePalette } from '../theme/Appearance';
 import { abilityAccessCtrl } from '@kit.AbilityKit';
 import guest from 'libharmosail.so';
 
-PersistentStorage.persistProp<boolean>('umlMicWanted', false);
+AppStorage.setOrCreate<boolean>('umlMicWanted', false);
 
 @Component
 export struct GuestMicrophone {
@@ -20,6 +20,7 @@ export struct GuestMicrophone {
 
   aboutToDisappear(): void {
     this.attached = false;
+    this.wanted = false;
     guest.terminalSetMicrophone(false);
   }
 
