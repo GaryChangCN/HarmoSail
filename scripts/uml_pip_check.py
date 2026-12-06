@@ -12,7 +12,7 @@ from uml_device_ui import controls, position
 def verify_pip(command, write_guest_file, shell, wait, hdc, dest, token):
     from PIL import Image
 
-    bundle = 'org.harmosail.linux'
+    bundle = 'cn.garychang.harmonsail'
     path = '/tmp/harmosail-pip-' + token
     remote = '/data/local/tmp/harmosail-pip-' + token + '.jpeg'
     colors = [(180 + secrets.randbelow(50), 40 + secrets.randbelow(45), 20 + secrets.randbelow(45)),

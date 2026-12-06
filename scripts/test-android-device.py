@@ -32,7 +32,7 @@ out = args.output
 out.mkdir(parents=True, exist_ok=True)
 hdc = ['hdc', '-t', args.target]
 layout = '/data/local/tmp/harmosail-android-' + secrets.token_hex(6) + '.json'
-bundle = 'org.harmosail.linux'
+bundle = 'cn.garychang.harmonsail'
 label = args.download[:-4]
 digest = '0f2e14ed443981f10bd57eb3c9798f9268e87259e6fb14d4477f318eabca7e1a'
 

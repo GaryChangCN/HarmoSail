@@ -51,7 +51,7 @@ def check_source(root=ROOT):
     check_policy(policy)
     check_permissions(json.loads((root/'entry/src/main/module.json5').read_text())['module'])
     app = json.loads((root/'AppScope/app.json5').read_text())['app']
-    require(app['bundleName'] == 'org.harmosail.linux', 'Unexpected bundle name')
+    require(app['bundleName'] == 'cn.garychang.harmonsail', 'Unexpected bundle name')
     require(isinstance(app['versionCode'], int) and app['versionCode'] > 0 and app['versionName'], 'Invalid version')
     return policy, app
 

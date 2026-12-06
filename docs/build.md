@@ -1,6 +1,6 @@
 # Build and run / 构建与真机运行
 
-The default `main` branch contains the complete source. Fork the repository and enable GitHub Actions. Native Linux, graphics and app builds run on `ubuntu-24.04-arm`; device signing stays on your own computer. The app bundle is `org.harmosail.linux`.
+The default `main` branch contains the complete source. Fork the repository and enable GitHub Actions. Native Linux, graphics and app builds run on `ubuntu-24.04-arm`; device signing stays on your own computer. The app bundle is `cn.garychang.harmonsail`.
 
 默认 `main` 分支包含完整源码。fork 后启用 GitHub Actions，原生构建在 ARM64 runner 运行，本机负责签名和安装。完整 HAP 内置 Debian 与按需启动的桌面，无需手动导入磁盘。
 
@@ -60,7 +60,7 @@ Use DevEco's `hap-sign-tool.jar sign-app` locally with your own certificate and 
 ```sh
 hdc list targets
 hdc -t "$TARGET" install -r .work/phone-hap/HarmoSail-signed.hap
-hdc -t "$TARGET" shell aa start -b org.harmosail.linux -a EntryAbility
+hdc -t "$TARGET" shell aa start -b cn.garychang.harmonsail -a EntryAbility
 ```
 
 Set `TARGET` to your own device. An upgrade must retain bundle name and signing identity. The writable overlay starts at 2 GiB and can grow to 4/8 GiB. Total installation space also includes the HAP and extracted system. Preserve existing writable disks. The development HAP uses the complete Kernarium engine without AOT.
@@ -96,7 +96,7 @@ python3 scripts/check-release-app.py .work/release/HarmoSail.app
 
 ### 本地发布签名
 
-先在 HarmonyOS 开发者中心创建包名为 `org.harmosail.linux` 的应用，申请发布证书和发布 Profile。使用对应的本地密钥库 `.p12`、证书 `.cer` 和 Profile `.p7b`，不要混用调试材料。
+先在 HarmonyOS 开发者中心创建包名为 `cn.garychang.harmonsail` 的应用，申请发布证书和发布 Profile。使用对应的本地密钥库 `.p12`、证书 `.cer` 和 Profile `.p7b`，不要混用调试材料。
 
 在 DevEco Studio 26.0.0 及以上版本中，把已检查的 APP 放到该工程 `build/outputs/default/`。通过 `Build → Upload Product → Distribute App → Custom` 选择手动签名 `Manually manage signing`，导入发布证书和 Profile。该向导后续的上传属于真实发布操作，应在本机审阅软件包后执行。若需要用命令行离线签名，使用所安装 SDK 的 `hap-sign-tool.jar sign-app`，再用 `verify-app` 核验；参数以该版本工具的帮助为准，密码通过本机安全方式提供，不写入脚本或日志。
 

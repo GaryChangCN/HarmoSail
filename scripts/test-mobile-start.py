@@ -14,7 +14,7 @@ parser.add_argument('--target', required=True)
 parser.add_argument('--output', type=Path, required=True)
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
-bundle = 'org.harmosail.linux'
+bundle = 'cn.garychang.harmonsail'
 hdc = ['hdc', '-t', args.target, 'shell']
 path = '/data/local/tmp/harmosail-first-' + secrets.token_hex(8) + '.json'
 report_path = args.output/'first-start.json'

@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "org.harmosail.linux",
+    "bundleName": "cn.garychang.harmonsail",
     "vendor": "harmosail",
     "versionCode": 10000,
     "versionName": "0.1.0",

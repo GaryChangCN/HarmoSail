@@ -12,7 +12,7 @@ import subprocess
 import time
 from uml_device_ui import console_delta, controls, position
 
-BUNDLE = 'org.harmosail.linux'
+BUNDLE = 'cn.garychang.harmonsail'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--target', required=True)
 parser.add_argument('--hap', type=Path, required=True)

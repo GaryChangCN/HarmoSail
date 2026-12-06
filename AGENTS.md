@@ -1,6 +1,6 @@
 # HarmoSail 开发约定
 
-默认用中文交流，中文引号使用「」或“”。从 [README](README.md) 的运行入口开始，根据改动查阅[架构说明](docs/architecture.md)和[贡献指南](CONTRIBUTING.md)。应用标识为 `org.harmosail.linux`。
+默认用中文交流，中文引号使用「」或“”。从 [README](README.md) 的运行入口开始，根据改动查阅[架构说明](docs/architecture.md)和[贡献指南](CONTRIBUTING.md)。应用标识为 `cn.garychang.harmonsail`。
 
 ## 在哪一层改
 

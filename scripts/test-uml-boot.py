@@ -15,7 +15,7 @@ import time
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = 'org.harmosail.linux'
+BUNDLE = 'cn.garychang.harmonsail'
 HAP = ROOT / 'entry/build/default/outputs/default/HarmoSail.hap'
 
 

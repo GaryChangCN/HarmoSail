@@ -24,7 +24,7 @@ def main():
     if report.exists():
         parser.error('choose a new output directory')
     temporary = '/data/local/tmp/harmosail-nav-' + secrets.token_hex(8) + '.json'
-    bundle = 'org.harmosail.linux'
+    bundle = 'cn.garychang.harmonsail'
 
     def shell(command):
         return subprocess.check_output(['hdc', '-t', args.target, 'shell', command],

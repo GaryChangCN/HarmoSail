@@ -17,7 +17,7 @@ from uml_device_ui import controls, position
 from uml_ram_check import check_backing
 from uml_hap import HAP, ROOT, add_build_arguments, build
 
-BUNDLE = 'org.harmosail.linux'
+BUNDLE = 'cn.garychang.harmonsail'
 
 
 def main():

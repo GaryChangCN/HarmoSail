@@ -82,7 +82,7 @@ git clone https://github.com/GaryChangCN/HarmoSail.git
 cd HarmoSail
 ```
 
-在自己的 fork 中使用 **GitHub Actions ARM64 runner**，开启 `phone_hap=true` 构建完整未签名 HAP，再在本机用 DevEco 工具和匹配设备的 profile 签名，签名凭据只保存在本机。包名为 `org.harmosail.linux`。请为安装包、解压后的系统和可写盘预留空间；2 GiB 是可写容量，不是应用总占用。
+在自己的 fork 中使用 **GitHub Actions ARM64 runner**，开启 `phone_hap=true` 构建完整未签名 HAP，再在本机用 DevEco 工具和匹配设备的 profile 签名，签名凭据只保存在本机。包名为 `cn.garychang.harmonsail`。请为安装包、解压后的系统和可写盘预留空间；2 GiB 是可写容量，不是应用总占用。
 
 [完整版构建与签名指南](docs/build.md) · [第三方来源与再分发条件](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/third-party.md)
 

@@ -4,7 +4,7 @@ import time
 
 
 def verify_background(command, wait, shell, output, token):
-    bundle = 'org.harmosail.linux'
+    bundle = 'cn.garychang.harmonsail'
     pid = shell('pidof ' + bundle)
     path = '/tmp/harmosail-background-' + token
     marker = 'harmosail-auto-background-' + token

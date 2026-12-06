@@ -6,7 +6,7 @@ from uml_device_ui import position
 
 
 def verify_restart_notice(command, wait, shell, app_shell, boot_id, cold_boot, output, token, pid, first_boot):
-    bundle = 'org.harmosail.linux'
+    bundle = 'cn.garychang.harmonsail'
     path = '/root/.harmosail-restart-' + token
 
     def markers():

@@ -10,7 +10,7 @@ import time
 
 from uml_device_ui import controls, position
 
-BUNDLE = 'org.harmosail.linux'
+BUNDLE = 'cn.garychang.harmonsail'
 
 
 def dimensions(node):

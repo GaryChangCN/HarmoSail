@@ -13,7 +13,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = 'org.harmosail.linux'
+BUNDLE = 'cn.garychang.harmonsail'
 HAP = Path('entry/build/default/outputs/default/HarmoSail.hap')
 
 

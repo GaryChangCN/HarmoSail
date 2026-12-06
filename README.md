@@ -82,7 +82,7 @@ git clone https://github.com/GaryChangCN/HarmoSail.git
 cd HarmoSail
 ```
 
-Use your fork's **GitHub Actions ARM64 runner** to build the full unsigned HAP with `phone_hap=true`. Sign locally with DevEco's tools and a profile for your own device; signing credentials stay on your computer. The bundle name is `org.harmosail.linux`. Allow room for the HAP, extracted system and writable disk. The 2 GiB setting is writable capacity, not the total installation size.
+Use your fork's **GitHub Actions ARM64 runner** to build the full unsigned HAP with `phone_hap=true`. Sign locally with DevEco's tools and a profile for your own device; signing credentials stay on your computer. The bundle name is `cn.garychang.harmonsail`. Allow room for the HAP, extracted system and writable disk. The 2 GiB setting is writable capacity, not the total installation size.
 
 [Full build and signing guide](docs/build.md) · [Sources and redistribution conditions](https://github.com/GaryChangCN/HarmoSail/blob/main/docs/third-party.md)
 
