@@ -141,7 +141,7 @@ export struct StarterSelector {
       temporary = '';
       this.choices = [...this.choices, name];
       this.nextDisk = name;
-      this.message = '重新打开 HarmoSail 后启动 ' + label(name);
+      this.message = '重新打开鸿舟后启动 ' + label(name);
     } catch (error) {
       const message = (error as BusinessError).code === 13900025 ?
         '手机存储空间不足，请释放空间后重新导入' : (error as Error).message;
@@ -163,7 +163,7 @@ export struct StarterSelector {
       const name = await prepareBundledDesktop(this.getUIContext().getHostContext()!, this.nextDisk, true);
       if (!this.choices.includes(name)) this.choices = [...this.choices, name];
       this.nextDisk = name;
-      this.message = '重新打开 HarmoSail 后使用 Debian 桌面';
+      this.message = '重新打开鸿舟后使用 Debian 桌面';
     } catch (error) {
       this.message = (error as Error).message;
     } finally {

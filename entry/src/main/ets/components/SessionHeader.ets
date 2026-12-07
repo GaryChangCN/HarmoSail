@@ -135,7 +135,7 @@ export struct SessionHeader {
           }
         }
       }
-      HeaderIcon({ controlId: 'mobile-settings', description: 'HarmoSail 菜单，' + this.status,
+      HeaderIcon({ controlId: 'mobile-settings', description: '鸿舟菜单，' + this.status,
         activate: this.openSettings })
     }.alignItems(VerticalAlign.Center).height(sessionHeaderHeight).width('100%').padding({ left: 8, right: 4 }).backgroundColor(this.palette.background)
       .onAreaChange((_old: Area, area: Area) => { this.availableWidth = Number(area.width); })

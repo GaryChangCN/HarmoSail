@@ -113,13 +113,13 @@ export struct SettingsAbout {
     Column({ space: 14 }) {
       if (this.page === 'about') {
         Image(this.palette.dark ? $r('app.media.logo_white') : $r('app.media.logo_black')).width(64).height(64).borderRadius(16).accessibilityLevel('no')
-        Text('HarmoSail').fontSize(25).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground)
+        Text('鸿舟').fontSize(25).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground)
         Text(this.version).id('about-version').fontSize(13).fontColor(this.palette.muted)
         Text('灵感来源于 imxieyi 的 Kernarium，在鸿蒙上运行 Linux。感谢上游作者与所有开源贡献者。')
           .fontSize(14).fontColor(this.palette.secondary).width('100%').lineHeight(22)
         this.linkRow('隐私政策', '离线查看信息处理说明、权限用途与联系方式', 'about-privacy',
           () => { this.page = 'privacy'; })
-        this.linkRow('开源仓库', 'GitHub · GaryChangCN/HarmoSail', 'about-source',
+        this.linkRow('开源仓库', 'GitHub · 源代码', 'about-source',
           () => this.open('https://github.com/GaryChangCN/HarmoSail'))
         this.linkRow('项目官网', '使用说明与项目介绍', 'about-website',
           () => this.open('https://harmosail.garychang.cn/'))
@@ -127,7 +127,7 @@ export struct SettingsAbout {
           () => this.open('https://github.com/imxieyi/Kernarium'))
         this.linkRow('第三方开源软件', '离线查看随包许可证与版权声明', 'about-licenses',
           () => { this.page = 'licenses'; })
-        this.linkRow('许可证与分发说明', 'HarmoSail · GPL-2.0-only；各组件适用各自许可', 'about-distribution',
+        this.linkRow('许可证与分发说明', '鸿舟 · GPL-2.0-only；各组件适用各自许可', 'about-distribution',
           () => this.open('https://github.com/GaryChangCN/HarmoSail/blob/main/docs/third-party.md'))
       } else if (this.page === 'privacy') {
         PrivacyContent()

@@ -25,7 +25,7 @@ DESCRIPTIONS = {
     'features': ('Features in the current development build; phone captures from Pura X Max.', '当前开发版功能与 Pura X Max 真机画面。'),
     'roadmap': ('Planned improvements to performance, window management and compatibility.', '性能、窗口管理与兼容性的后续改进方向。'),
     'changelog': ('Selected milestones from the public source history.', '功能更新、体验改进与问题修复。'),
-    'privacy': ('HarmoSail privacy policy, permissions and contact information (Chinese).', 'HarmoSail 隐私政策、权限用途和联系方式。'),
+    'privacy': ('鸿舟 privacy policy, permissions and contact information (Chinese).', '鸿舟隐私政策、权限用途和联系方式。'),
 }
 COMMAND = 'git clone \\\n  https://github.com/GaryChangCN/HarmoSail.git\ncd HarmoSail'
 
@@ -68,7 +68,7 @@ class Page:
 <p class="credit">{t("Inspired by imxieyi’s", "受")} {link(UPSTREAM, "Kernarium")} {t("and using parts of its implementation.", "（作者 imxieyi）启发，并使用其部分实现。")}</p></div>
 <div class="devices"><div class="rear">{self.art("pura-inner-desktop",True)}</div><div class="front">{self.art("pura-cover-desktop",True)}</div></div></div></section>'''
         cards = ''.join(f'<article class="card"><h3>{t(en,zh)}</h3><p>{t(a,b)}</p></article>' for en,zh,a,b in FEATURES[:3])
-        summary = f'''<section class="wrap section"><h2>{t("Inside HarmoSail", "HarmoSail 的功能")}</h2><div class="cards">{cards}</div>{link("features.html",t("Explore every feature →","查看全部功能 →"),"detail-link")}</section>'''
+        summary = f'''<section class="wrap section"><h2>{t("Inside 鸿舟", "鸿舟的功能")}</h2><div class="cards">{cards}</div>{link("features.html",t("Explore every feature →","查看全部功能 →"),"detail-link")}</section>'''
         shots = []
         for name, title, desc in [
             ('pura-inner-desktop', t('Inner screen · Linux windows','内屏 · Linux 窗口'),
@@ -114,7 +114,7 @@ class Page:
             active = ' aria-current="page"' if self.name == name else ''
             nav.append(f'<a href="{name}.html"{active}>{t(*labels)}</a>')
         path = '' if self.name == 'index' else self.file
-        return layout.substitute(language=t('en','zh-CN'),title=t('Debian Linux on HarmonyOS','在鸿蒙上运行 Debian Linux')+' · HarmoSail' if self.name=='index' else t(*PAGES[self.name])+' · HarmoSail',
+        return layout.substitute(language=t('en','zh-CN'),title=t('Debian Linux on HarmonyOS','在鸿蒙上运行 Debian Linux')+' · 鸿舟' if self.name=='index' else t(*PAGES[self.name])+' · 鸿舟',
             description=t(*DESCRIPTIONS[self.name]),base=BASE,canonical=BASE+t('','zh/')+path,
             en_url=BASE+path,zh_url=BASE+'zh/'+path,prefix=self.prefix,repo=REPO,source=SOURCE_BRANCH,upstream=UPSTREAM,
             skip=t('Skip to content','跳至正文'),navigation=t('Project navigation','项目导航'),nav=''.join(nav),

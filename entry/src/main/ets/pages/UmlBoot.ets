@@ -911,7 +911,7 @@ struct UmlBoot {
           context.getApplicationContext().restartApp({ bundleName: context.applicationInfo.name,
             abilityName: 'EntryAbility' });
         } catch (error) {
-          this.status = '请重新打开 HarmoSail';
+          this.status = '请重新打开鸿舟';
         }
       }
     }
@@ -1074,11 +1074,11 @@ struct UmlBoot {
       case 'performance': return '性能与资源';
       case 'permissions': return '权限';
       case 'diagnostics': return '诊断';
-      case 'about': return '关于 HarmoSail';
+      case 'about': return '关于鸿舟';
       case 'privacy': return '隐私政策';
       case 'licenses': return '第三方开源软件';
       case 'license': return '许可证与声明';
-      default: return 'HarmoSail';
+      default: return '鸿舟';
     }
   }
 
@@ -1118,14 +1118,14 @@ struct UmlBoot {
     this.sectionTitle('支持')
     this.menuRow('反馈与建议', 'GitHub Issues', 'feedback')
     this.menuRow('诊断', '启动日志与故障排查', 'diagnostics')
-    this.menuRow('关于 HarmoSail', '版本、源码与开源声明', 'about')
+    this.menuRow('关于鸿舟', '版本、源码与开源声明', 'about')
   }
 
   @Builder
   backgroundSettings() {
     this.sectionTitle('鸿蒙系统小窗')
-    this.menuText('用系统提供的小窗入口，将 HarmoSail 切换为浮动窗口，再打开手机浏览器或其他应用。保留小窗可见，Linux 与本地服务继续在同一会话中运行。')
-    this.menuText('在系统多任务或窗口管理界面选择 HarmoSail 的小窗入口；入口名称与位置以当前系统为准。点击小窗可返回应用。')
+    this.menuText('用系统提供的小窗入口，将鸿舟切换为浮动窗口，再打开手机浏览器或其他应用。保留小窗可见，Linux 与本地服务继续在同一会话中运行。')
+    this.menuText('在系统多任务或窗口管理界面选择鸿舟的小窗入口；入口名称与位置以当前系统为准。点击小窗可返回应用。')
     this.sectionTitle('应用内窗口化')
     this.menuText('在终端开启时显示当前会话的实时输出，在桌面开启时显示 Linux 桌面。终端小窗不会启动图形环境；输入命令可返回应用或使用鸿蒙系统小窗。')
     if (this.pipSupported && this.linuxSession) {
@@ -1134,9 +1134,9 @@ struct UmlBoot {
         .onClick(() => this.toggleWindow())
     } else this.menuText('当前设备或会话暂不支持应用内画中画，可使用鸿蒙系统小窗。')
     this.sectionTitle('多任务卡片锁定')
-    Text('进入系统多任务界面，下滑 HarmoSail 卡片，出现锁图标后即已锁定。')
+    Text('进入系统多任务界面，下滑鸿舟卡片，出现锁图标后即已锁定。')
       .id('background-lock-guide').fontSize(14).lineHeight(22).fontColor(this.palette.secondary).width('100%')
-    this.menuText('锁定可减少后台清理，但不保证持续执行。HarmoSail 不会因切后台主动挂起 Linux；关闭浮窗、锁屏后，系统仍可能暂停或回收应用。')
+    this.menuText('锁定可减少后台清理，但不保证持续执行。鸿舟不会因切后台主动挂起 Linux；关闭浮窗、锁屏后，系统仍可能暂停或回收应用。')
     if (this.backgroundNotice.length > 0) {
       this.sectionTitle('系统后台状态')
       Text(this.backgroundNotice).id('uml-background-notice').fontSize(13).lineHeight(21).fontColor(this.palette.muted).width('100%')
@@ -1186,7 +1186,7 @@ struct UmlBoot {
       this.sectionTitle('DeepSeek Harness')
       this.menuText('官方 @deepseek-ai/dsh。终端运行 dsh；Web 模式可通过手机浏览器访问，账号和密钥由你自行配置。')
       this.sectionTitle('Linux 桌面')
-      this.menuText('HarmoSail 精简桌面与内置文件窗口、Weston、Mousepad 编辑器、foot 图形终端；另附 Thunar 文件管理器。')
+      this.menuText('鸿舟精简桌面与内置文件窗口、Weston、Mousepad 编辑器、foot 图形终端；另附 Thunar 文件管理器。')
       this.sectionTitle('网络工具')
       this.menuText('iproute2、iputils-ping、ca-certificates。npm 默认使用 npmmirror 镜像。')
     } else if (this.settingsPage === 'network') {
