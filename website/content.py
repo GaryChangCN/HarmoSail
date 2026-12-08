@@ -103,7 +103,16 @@ ROADMAP = [('Application startup performance',
   'shipping features. Android work remains deferred while Linux is developed.',
   '改善宿主键盘、GPU、音频和应用兼容性。用户态 JIT、Wine／Proton 尚非可用发行功能；当前聚焦 Linux，Android 暂缓。')]
 
-CHANGES = [('2026-12-06',
+CHANGES = [('2026-12-08',
+  '0.1.1 · Available on Huawei AppGallery',
+  '0.1.1 · 华为应用市场下载',
+  'HarmoSail / 鸿舟 is available on Huawei AppGallery under the name 鸿舟. This release includes Debian 13, '
+  'multiple terminals, the on-demand Linux desktop, SSH controls and .desktop application entries. '
+  'Read the offline privacy policy before first use or after policy updates; view it or withdraw consent in Settings → About. '
+  'Location and microphone access remain opt-in, and declining them does not block ordinary terminal or desktop use.',
+  'HarmoSail / 鸿舟现可通过华为应用市场下载，市场内名称为「鸿舟」。此版本包含 Debian 13、多会话终端、按需启动的 Linux 桌面、SSH 控制和 .desktop 应用入口。'
+  '首次使用或政策更新后阅读离线隐私政策，可在「设置 → 关于鸿舟」查看或撤回同意。定位与麦克风由用户主动授权，拒绝不影响普通终端和桌面使用。', ''),
+ ('2026-12-06',
   'SSH and desktop capture controls',
   'SSH 与桌面截图授权',
   'Add public-key SSH access with connection instructions and a host fingerprint, plus a separate desktop capture '

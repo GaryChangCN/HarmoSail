@@ -40,6 +40,8 @@ h1 em { font-style: normal; color: var(--accent); }
 .button:hover { color: #142A48; background: #DFEDFF; }
 .button.secondary { color: var(--paper); background: transparent; border: 1px solid #37485F; }
 .credit { margin-top: 22px; color: var(--muted); font-size: .88rem; }
+.store-note { margin-top: 14px; color: var(--muted); font-size: .88rem; }
+.store-note a { color: var(--accent); }
 .devices { width: min(100%, 570px); position: relative; margin-inline: auto; aspect-ratio: 1.66; }
 .devices > div { position: absolute; filter: drop-shadow(0 12px 15px #0007); }
 .devices img { display: block; width: 100%; }
@@ -74,6 +76,7 @@ footer div { gap: 18px; flex-wrap: wrap; font-size: .86rem; color: var(--muted);
 [lang="zh-CN"] h1,[lang="zh-CN"] h2 { letter-spacing: -.03em; line-height: 1.19; }
 @media(max-width: 850px) { .bar { gap: 20px; } nav { gap: 14px; } .hero-grid { grid-template-columns: 1fr 1fr; } .cards { grid-template-columns: 1fr 1fr; } }
 @media(max-width: 680px) {
+  .bar .brand { font-size: 1.05rem; gap: 7px; white-space: nowrap; }
   .bar { flex-wrap: wrap; gap: 0; padding-top: 13px; } .tools { order: 1; }
   nav { order: 2; width: 100%; justify-content: space-between; gap: 4px; font-size: .84rem; }
   .hero-grid,.build { grid-template-columns: 1fr; gap: 32px; } .devices { max-width: 350px; }

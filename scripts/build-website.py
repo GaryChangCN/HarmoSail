@@ -17,6 +17,8 @@ BASE = 'https://harmosail.garychang.cn/'
 REPO = 'https://github.com/GaryChangCN/HarmoSail'
 SOURCE_BRANCH = REPO + '/blob/main/'
 UPSTREAM = 'https://github.com/imxieyi/Kernarium'
+APPGALLERY = 'https://appgallery.huawei.com/app/detail?id=cn.garychang.harmonsail'
+BRAND = 'HarmoSail / 鸿舟'
 PAGES = {'index': ('Overview', '概览'), 'features': ('Features', '功能'),
          'roadmap': ('Roadmap', '路线图'), 'changelog': ('Changelog', '更新记录'),
          'privacy': ('Privacy', '隐私政策')}
@@ -59,16 +61,17 @@ class Page:
     def home(self):
         t = self.t
         build = SOURCE_BRANCH + 'docs/build.md'
-        first = link('#build', t('Build from source', '从源码构建'), 'button')
-        second = link('features.html', t('Explore features', '查看功能'), 'button secondary')
+        first = link(APPGALLERY, t('Get it on AppGallery ↗', '华为应用市场下载 ↗'), 'button')
+        second = link('#build', t('Build from source', '从源码构建'), 'button secondary')
         hero = f'''<section class="hero"><div class="wrap hero-grid"><div>
 <h1>{t("Debian Linux", "Debian Linux")}<br><em>{t("on HarmonyOS.", "在鸿蒙上运行")}</em></h1>
 <p class="desc">{t("A terminal when you need to work. A GPU desktop when you need windows. One Debian system, with your files and processes shared across both.", "打开终端开始工作，需要窗口时再启动 GPU 桌面。文件、进程和网络，都在同一套 Debian 中。")}</p>
 <div class="actions">{first}{second}</div>
+<p class="store-note">{t('Listed as 鸿舟 on Huawei AppGallery.', '应用市场内名称为「鸿舟」。')} {link('changelog.html', t('What’s new in 0.1.1 →', '查看 0.1.1 更新 →'))}</p>
 <p class="credit">{t("Inspired by imxieyi’s", "受")} {link(UPSTREAM, "Kernarium")} {t("and using parts of its implementation.", "（作者 imxieyi）启发，并使用其部分实现。")}</p></div>
 <div class="devices"><div class="rear">{self.art("pura-inner-desktop",True)}</div><div class="front">{self.art("pura-cover-desktop",True)}</div></div></div></section>'''
         cards = ''.join(f'<article class="card"><h3>{t(en,zh)}</h3><p>{t(a,b)}</p></article>' for en,zh,a,b in FEATURES[:3])
-        summary = f'''<section class="wrap section"><h2>{t("Inside 鸿舟", "鸿舟的功能")}</h2><div class="cards">{cards}</div>{link("features.html",t("Explore every feature →","查看全部功能 →"),"detail-link")}</section>'''
+        summary = f'''<section class="wrap section"><h2>{t("Inside HarmoSail", "鸿舟的功能")}</h2><div class="cards">{cards}</div>{link("features.html",t("Explore every feature →","查看全部功能 →"),"detail-link")}</section>'''
         shots = []
         for name, title, desc in [
             ('pura-inner-desktop', t('Inner screen · Linux windows','内屏 · Linux 窗口'),
@@ -114,7 +117,8 @@ class Page:
             active = ' aria-current="page"' if self.name == name else ''
             nav.append(f'<a href="{name}.html"{active}>{t(*labels)}</a>')
         path = '' if self.name == 'index' else self.file
-        return layout.substitute(language=t('en','zh-CN'),title=t('Debian Linux on HarmonyOS','在鸿蒙上运行 Debian Linux')+' · 鸿舟' if self.name=='index' else t(*PAGES[self.name])+' · 鸿舟',
+        return layout.substitute(language=t('en','zh-CN'),title=(t('Debian Linux on HarmonyOS','在鸿蒙上运行 Debian Linux') if self.name=='index' else t(*PAGES[self.name]))+' · '+BRAND,
+            brand=BRAND,appgallery=APPGALLERY,download=t('AppGallery ↗','应用市场下载 ↗'),
             description=t(*DESCRIPTIONS[self.name]),base=BASE,canonical=BASE+t('','zh/')+path,
             en_url=BASE+path,zh_url=BASE+'zh/'+path,prefix=self.prefix,repo=REPO,source=SOURCE_BRANCH,upstream=UPSTREAM,
             skip=t('Skip to content','跳至正文'),navigation=t('Project navigation','项目导航'),nav=''.join(nav),

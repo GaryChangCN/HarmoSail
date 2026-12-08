@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 — 2026-12-08
+
+- Available on [Huawei AppGallery](https://appgallery.huawei.com/app/detail?id=cn.garychang.harmonsail) as 「鸿舟」. The project is named HarmoSail / 鸿舟.
+- Add an offline privacy policy before first use and after policy updates. Consent must be saved successfully before entering the app; declining exits. Settings → About → Privacy Policy supports viewing the policy and withdrawing consent.
+- Keep the app and website privacy policy in sync. Location and microphone access require user action and system authorization; declining them does not block ordinary terminal or desktop use. Check approximate-location authorization and reset microphone access when leaving its component.
+- Add Release APP packaging and automated checks for package identity, permissions, privacy policy and required runtime files.
+
+### Included features and fixes
 
 - Add opt-in public-key SSH access for the Debian user in Network settings, with connection instructions and the host fingerprint. Disabling access now terminates active SSH sessions as well as closing the listener.
 - Add a per-session Linux desktop screenshot permission switch. Keep capture disabled by default and revoke authorization when the switch is turned off.
