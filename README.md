@@ -1,11 +1,21 @@
-# HarmoSail
+# HarmoSail / 鸿舟
 
 **HarmoSail is inspired by imxieyi’s [Kernarium](https://github.com/imxieyi/Kernarium) and uses parts of its implementation.** It runs a real ARM64 User-Mode Linux kernel inside a signed HarmonyOS app, with Debian, multiple terminals and a GPU-rendered Linux desktop.
 
 **English** · [简体中文](README.zh-CN.md) · [Website](https://harmosail.garychang.cn/) · [Changelog](CHANGELOG.md)
 
-
 Open Terminal to start working in Debian 13. Select Desktop when you need graphical applications: Weston and the Linux desktop start on demand. Both views share files, processes and networking. A fresh full installation includes the desktop components; opening the terminal does not start them.
+
+## Download · 0.1.1
+
+**[Download from Huawei AppGallery](https://appgallery.huawei.com/app/detail?id=cn.garychang.harmonsail)** — listed as 「鸿舟」. The project name is HarmoSail / 鸿舟.
+
+Version **0.1.1** includes Debian 13, multiple terminals, the on-demand Linux desktop, public-key SSH controls and standard `.desktop` application entries. Terminal picture-in-picture shows live output without starting the desktop; return to the app for input.
+
+- Read the offline privacy policy before first use or after policy updates. Consent must be saved before entering the app; Settings → About → Privacy Policy lets you review it or withdraw consent and exit.
+- Location and microphone access require user action and system authorization. Declining them does not block ordinary terminal or desktop use.
+
+[Full 0.1.1 release notes](CHANGELOG.md) · [Privacy policy (Chinese)](https://harmosail.garychang.cn/privacy.html)
 
 ## On the Pura X Max
 

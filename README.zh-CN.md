@@ -1,11 +1,21 @@
-# HarmoSail
+# HarmoSail / 鸿舟
 
 **HarmoSail（鸿舟）受 imxieyi 的 [Kernarium](https://github.com/imxieyi/Kernarium) 启发，并使用其部分实现。** 在签名鸿蒙应用里运行真正的 ARM64 User-Mode Linux 内核，提供 Debian、多会话终端和 GPU 绘制的 Linux 桌面。
 
 [English](README.md) · **简体中文** · [官网](https://harmosail.garychang.cn/zh/) · [更新记录](CHANGELOG.md)
 
-
 打开终端即可使用 Debian 13；需要图形应用时，点击「桌面」再启动 Weston 和 Linux 桌面。两个视图共享文件、进程和网络。全新安装的完整版已包含桌面组件，进入终端不会顺带启动图形环境。
+
+## 下载 · 0.1.1
+
+**[前往华为应用市场下载](https://appgallery.huawei.com/app/detail?id=cn.garychang.harmonsail)** — 应用市场内名称为「鸿舟」，项目对外名称为 HarmoSail / 鸿舟。
+
+**0.1.1** 包含 Debian 13、多会话终端、按需启动的 Linux 桌面、公钥 SSH 控制和标准 `.desktop` 应用入口。终端画中画可显示实时输出，无需启动桌面，输入时返回应用。
+
+- 首次使用或政策更新后阅读离线隐私政策，成功保存同意后才进入应用；可在「设置 → 关于鸿舟 → 隐私政策」查看政策或撤回同意并退出。
+- 定位与麦克风需由用户主动开启并获得系统授权，拒绝不影响普通终端和桌面使用。
+
+[完整 0.1.1 更新记录](CHANGELOG.md) · [隐私政策](https://harmosail.garychang.cn/zh/privacy.html)
 
 ## Pura X Max 真机画面
 
