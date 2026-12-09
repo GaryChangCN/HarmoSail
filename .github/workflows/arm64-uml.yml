@@ -2,6 +2,10 @@ name: Build ARM64 Linux and HarmonyOS app
 on:
   workflow_dispatch:
     inputs:
+      compare_tinyemu:
+        description: Run sealed Linux ARM64 backend comparison fixtures
+        type: boolean
+        default: false
       phone_hap:
         description: Build the full unsigned HarmonyOS HAP for local signing
         type: boolean
@@ -53,6 +57,23 @@ jobs:
           mkdir -m700 "$RUNNER_TEMP/private"
           bash scripts/ci-apt-update.sh >"$RUNNER_TEMP/private/dependencies.log" 2>&1
           sudo apt-get install -y clang llvm lld flex bison bc libelf-dev libssl-dev musl-tools cpio libglib2.0-dev e2fsprogs erofs-utils squashfs-tools genisoimage dosfstools exfatprogs libdrm-dev meson ninja-build python3-yaml libegl-dev libgles-dev libgl1-mesa-dri libvulkan-dev mesa-vulkan-drivers python3-mako libwayland-dev plasma-wayland-protocols python3-asn1crypto python3-cryptography debootstrap debian-archive-keyring gdisk zstd >>"$RUNNER_TEMP/private/dependencies.log" 2>&1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: inputs.compare_tinyemu
+        with:
+          repository: ccch1mneyyy/dsh-Go
+          ref: f3921711322747984649517bff9067ccb578a318
+          path: dsh-source
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        if: inputs.compare_tinyemu
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - name: Prepare independent comparison backend
+        if: inputs.compare_tinyemu
+        run: |
+          test -n "$RECIPIENT"
+          bash scripts/ci-tinyemu-comparison.sh prepare >"$RUNNER_TEMP/private/comparison-prepare.log" 2>&1
       - name: Prepare HarmonyOS toolchain
         if: inputs.phone_hap || inputs.release_app
         env:
@@ -73,6 +94,9 @@ jobs:
         run: |
           scripts/build-uml-core.sh upstream linux "$RUNNER_TEMP/uml" >"$RUNNER_TEMP/private/kernel.log" 2>&1
           "$RUNNER_TEMP/uml/test-boot" >"$RUNNER_TEMP/private/boot.log" 2>&1
+      - name: Compare real Linux ARM64 backends
+        if: inputs.compare_tinyemu
+        run: bash scripts/ci-tinyemu-comparison.sh run >"$RUNNER_TEMP/private/comparison-run.log" 2>&1
       - name: Build Debian and pure Kernarium HarmonyOS package
         if: inputs.phone_hap || inputs.release_app
         run: scripts/ci-phone-hap.sh >"$RUNNER_TEMP/private/phone.log" 2>&1

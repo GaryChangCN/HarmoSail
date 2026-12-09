@@ -60,3 +60,19 @@ ctest --test-dir .work/host --output-on-failure
 ## 性能对照
 
 保持设备或 runner、根盘初态、Node/npm/依赖版本、vCPU、内存和 AOT 条件一致，交错运行对照与候选。使用原版 npm 的离线安装和原版 `nrm -h`，以完整命令的墙钟时间及退出结果判断收益。采样与计时分开；区分未匹配 AOT、已命中后回退、CPU 执行及 I/O 等待。私有结果留在本地。云端 Linux、鸿蒙 ABI 编译与真机结果分别报告，不互相替代。
+
+### Linux ARM64 后端预评估
+
+在包含测试入口的分支运行：
+
+```sh
+gh workflow run arm64-uml.yml --ref <branch> -f compare_tinyemu=true
+```
+
+工作流在同一 `ubuntu-24.04-arm` runner 上独立构建完整 Kernarium 非 JIT 执行器和 dsh-Go 的完整 TinyEMU 生产补丁链（`--host-test`）。使用 `tests/performance/inputs.json` 固定的同版 Alpine、Python、Git、gh 和 pip；两种来宾分别是 ARM64 和 RISC-V，内核与宿主接口不同。来宾配置为单核、256 MiB，ext4 按 `sync,noatime` 挂载。UML 使用 GPT 分区，TinyEMU 使用原始块设备。
+
+两边均运行同一份未改动的 dsh-Go Python 命令代理，检查帧序号、输出偏移、双流 EOF、退出码和明确的任务结果。该协议仅用于独立测试夹具，不代表 App 接入契约已经验收。宿主进程冷启动计时从创建进程开始，到代理发出 `opened`；包含 TinyEMU 的 Node 宿主启动或 UML 的动态库装载。它不包含根盘下载、复制或首次解包，也不是生产 Debian 的启动时间。
+
+每轮使用新磁盘副本，清理 runner 页缓存后交错启动两个后端。记录冷启动、100 个 Shell 子进程、Python 启动与 JSON/SHA-256 任务、本地 Git 提交与读取、`gh --version`、合成 wheel 的离线 pip 安装，并核对安装后导入结果。命令在同一 VM 内重复；首条命令和后续热运行各保留原始样本。进程 RSS/PSS 每 0.5 秒采样，TinyEMU 数值包含 Node，短暂峰值可能遗漏。该采样是本次计时条件的一部分，不与无采样结果混合比较。
+
+下载 `harmosail-build-records-sealed` 并按构建指南解密后，查看 `private/comparison/` 的环境清单、逐轮记录、分布和失败信息。不得把这些明文文件上传到公开日志或工件。`gh --version` 只验证 CLI 启动；公网请求、真实账号调用、长时间稳定性、首次安装及鸿蒙真机仍须分别验收。

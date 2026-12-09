@@ -28,6 +28,8 @@ HarmoSail 使用固定上游 Kernarium 在 `dependencies/manifest.tsv` 中指定
 
 ## 公开工件的范围
 
+可选的 Linux ARM64 性能夹具通过固定提交 `f3921711322747984649517bff9067ccb578a318` 使用 [dsh-Go 的 TinyEMU 宿主构建与来宾命令代理](https://github.com/ccch1mneyyy/dsh-Go/tree/f3921711322747984649517bff9067ccb578a318/runtime/ohos/linux)。构建保留该仓库的 GPL-3.0 许可证，以及 `native/THIRD-PARTY-NOTICES.txt` 中 TinyEMU 与 slirp 的通知。TinyEMU 2019-12-21 源归档、Bellard RISC-V 启动镜像、两种架构的 Alpine 3.24.4 根文件系统与 APK 输入均固定校验值；清单见 `tests/performance/inputs.json`，各 APK 保留其原许可。该夹具独立运行两个后端，不把 dsh-Go 链接进 HAP，不改变产品依赖或二进制分发范围。测试产物和日志仅加密交付。
+
 仓库收录源码、补丁、许可证和宿主测试所需的小型合成夹具。RV32 预构建镜像通过固定哈希从上游获取。ARM64 SDK、含发行版的磁盘和签名 HAP 均由开发者在构建时生成。
 
 Linux 内核和 Kernarium 组件保留各自的 GPL 许可与文件版权。完整开发包及 SDK 继续通过构建者提供的证书加密交付，公开流程不上传明文根盘、内核或 HAP。再次分发前仍需核对全部实际组件的许可、提供适用的对应源代码及构建脚本，并保留第三方通知；发行版每个软件包适用各自许可。仓库中未打入当前 HAP 的历史测试依赖，其原始许可证仍随对应源码保留。
