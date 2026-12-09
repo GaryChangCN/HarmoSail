@@ -160,6 +160,7 @@ def main():
                     host=subprocess.check_output(['uname', '-a'], text=True).strip(),
                     cpu=Path('/proc/cpuinfo').read_text(), vcpus=1, guest_ram_mib=256,
                     node=subprocess.check_output(['node', '--version'], text=True).strip(),
+                    tinyemu_node_flags=['--jitless'],
                     filesystem='ext4 sync,noatime; GPT partition on UML, raw disk on TinyEMU',
                     cold='fresh process and disposable seed copy, host caches dropped before launch',
                     boot_boundary='Popen to identical Python guest agent opened event',
@@ -190,7 +191,7 @@ def main():
                                drive0={'file': str(disk)})
                     config = directory / 'guest.cfg'
                     config.write_text(json.dumps(cfg))
-                    argv = ['node', str(Path(__file__).with_name('tinyemu-console.mjs')),
+                    argv = ['node', '--jitless', str(Path(__file__).with_name('tinyemu-console.mjs')),
                             str(a.dsh_source), str(a.work / 'native'), str(config)]
                 else:
                     disk = directory / 'root.img'
@@ -205,6 +206,7 @@ def main():
                 record['boot_seconds'] = time.monotonic() - guest.started
                 info = guest.command(['sh', '-c', 'uname -m; uname -r; cat /etc/alpine-release; python3 --version; git --version; gh --version; python3 -m pip --version; cat /proc/mounts; cat /proc/meminfo; cat /sys/devices/system/cpu/online'])
                 record['guest_inventory'] = info
+                guest.command(['sh', '-c', 'test "$(cat /sys/devices/system/cpu/online)" = 0 && echo ONE_CPU'], 'ONE_CPU\n')
                 check = guest.command(['sh', '-c', 'printf out; printf err >&2; exit 7'], 'out', 7)
                 assert check['stderr'] == 'err', check
                 for repetition in range(3):

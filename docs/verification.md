@@ -69,7 +69,7 @@ ctest --test-dir .work/host --output-on-failure
 gh workflow run arm64-uml.yml --ref <branch> -f compare_tinyemu=true
 ```
 
-工作流在同一 `ubuntu-24.04-arm` runner 上独立构建完整 Kernarium 非 JIT 执行器和 dsh-Go 的完整 TinyEMU 生产补丁链（`--host-test`）。使用 `tests/performance/inputs.json` 固定的同版 Alpine、Python、Git、gh 和 pip；两种来宾分别是 ARM64 和 RISC-V，内核与宿主接口不同。来宾配置为单核、256 MiB，ext4 按 `sync,noatime` 挂载。UML 使用 GPT 分区，TinyEMU 使用原始块设备。
+工作流在同一 `ubuntu-24.04-arm` runner 上独立构建完整 Kernarium 非 JIT 执行器和 dsh-Go 的完整 TinyEMU 生产补丁链（`--host-test`），Node 宿主使用 `--jitless`。使用 `tests/performance/inputs.json` 固定的同版 Alpine、Python、Git、gh 和 pip；两种来宾分别是 ARM64 和 RISC-V，内核与宿主接口不同。来宾配置为单核、256 MiB，ext4 按 `sync,noatime` 挂载。UML 使用 GPT 分区，TinyEMU 使用原始块设备。
 
 两边均运行同一份未改动的 dsh-Go Python 命令代理，检查帧序号、输出偏移、双流 EOF、退出码和明确的任务结果。该协议仅用于独立测试夹具，不代表 App 接入契约已经验收。宿主进程冷启动计时从创建进程开始，到代理发出 `opened`；包含 TinyEMU 的 Node 宿主启动或 UML 的动态库装载。它不包含根盘下载、复制或首次解包，也不是生产 Debian 的启动时间。
 
