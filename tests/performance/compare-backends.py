@@ -24,7 +24,8 @@ ENV = {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': '/workspace', 'LANG': 'C.
 
 
 class Guest:
-    def __init__(self, argv, env, log):
+    def __init__(self, argv, env, log, stop_on_close=False):
+        self.stop_on_close = stop_on_close
         self.log = log.open('wb')
         self.buffer = b''
         self.seq = 0
@@ -117,7 +118,16 @@ class Guest:
         self.send('close')
         event = self.next(time.monotonic() + 60)
         assert event['kind'] == 'closed' and event['rootfsSync'] is True, event
-        self.proc.wait(timeout=60)
+        if self.stop_on_close:
+            # EOF tells the Node adapter to requestStop and await native join,
+            # matching DSH's explicit close protocol instead of waiting for HTIF.
+            self.proc.stdin.close()
+        deadline = time.monotonic() + 60
+        while self.proc.poll() is None:
+            if time.monotonic() >= deadline:
+                raise TimeoutError('Backend host did not exit after guest close')
+            if self.selector.select(.2):
+                self.log.write(os.read(self.proc.stdout.fileno(), 65536))
         assert self.proc.returncode == 0, self.proc.returncode
         self.log.write(self.proc.stdout.read())
 
@@ -206,7 +216,7 @@ def main():
                                HARMOSAIL_TEST_BOOT_OPTION='single-cpu')
                     argv = [str(a.uml / 'run-full'), str(a.uml / 'pure/libharmosail_linux.so')]
                 subprocess.run(['sudo', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'], check=True)
-                guest = Guest(argv, env, a.output / (label + '.log'))
+                guest = Guest(argv, env, a.output / (label + '.log'), stop_on_close=backend == 'tinyemu')
                 opened = guest.next(guest.started + 300)
                 assert opened['kind'] == 'opened', opened
                 record['boot_seconds'] = time.monotonic() - guest.started
