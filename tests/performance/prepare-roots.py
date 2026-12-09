@@ -17,6 +17,18 @@ import zlib
 import zipfile
 import base64
 
+
+def extract(archive, root):
+    def replacing_links(member, destination):
+        target = root / member.name
+        # APK updates can replace an absolute Linux symlink (e.g. cert.pem).
+        # Remove only the leaf inside this root, never follow it on the host.
+        if not member.isdir() and target.parent.resolve().is_relative_to(root) and target.is_symlink():
+            target.unlink()
+        return tarfile.tar_filter(member, destination)
+    archive.extractall(root, filter=replacing_links)
+
+
 source, work, records = map(lambda x: Path(x).resolve(), sys.argv[1:])
 lock = json.loads(Path(__file__).with_name('inputs.json').read_text())
 inputs = work / 'inputs'
@@ -58,7 +70,7 @@ for arch in ('aarch64', 'riscv64'):
     selected = [x for x in lock if x.get('arch') == arch]
     base = next(x for x in selected if x['kind'] == 'root')
     with tarfile.open(inputs / base['id']) as archive:
-        archive.extractall(root, filter='tar')
+        extract(archive, root)
     for item in selected:
         if item['kind'] != 'apk':
             continue
@@ -72,7 +84,7 @@ for arch in ('aarch64', 'riscv64'):
         with tarfile.open(fileobj=io.BytesIO(members[2])) as archive:
             # The lock identifies trusted Alpine packages. tar filter refuses
             # paths outside root while retaining Linux's absolute symlinks.
-            archive.extractall(root, filter='tar')
+            extract(archive, root)
     (root / 'usr/local/lib/dsh').mkdir(parents=True, exist_ok=True)
     shutil.copyfile(agent, root / 'usr/local/lib/dsh/guest-agent.py')
     for name in ('sbin/init',):
