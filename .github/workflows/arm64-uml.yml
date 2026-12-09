@@ -89,6 +89,7 @@ jobs:
       - name: Build Virgl renderer
         run: python3 scripts/build-virgl.py "$RUNNER_TEMP/renderer" --venus-kernarium upstream >"$RUNNER_TEMP/private/renderer.log" 2>&1
       - name: Build ARM64 UML and run guest regressions
+        id: kernel_build
         env:
           HARMOSAIL_VIRGL_PREFIX: ${{ runner.temp }}/renderer/venus/linux
         run: |
@@ -101,7 +102,7 @@ jobs:
         if: inputs.phone_hap || inputs.release_app
         run: scripts/ci-phone-hap.sh >"$RUNNER_TEMP/private/phone.log" 2>&1
       - name: Encrypt SDK and HAP for local signing
-        if: ${{ success() && env.RECIPIENT != '' }}
+        if: ${{ always() && steps.kernel_build.conclusion == 'success' && env.RECIPIENT != '' }}
         run: |
           printf '%s' "$RECIPIENT" | base64 -d | openssl x509 -inform DER -out "$RUNNER_TEMP/recipient.pem"
           tar -C "$RUNNER_TEMP/uml/artifact" -czf - . | openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -out "$RUNNER_TEMP/uml-sdk.cms" "$RUNNER_TEMP/recipient.pem"
@@ -127,7 +128,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: ${{ success() && env.RECIPIENT != '' }}
+        if: ${{ always() && steps.kernel_build.conclusion == 'success' && env.RECIPIENT != '' }}
         with:
           name: harmosail-sdk-sealed
           path: ${{ runner.temp }}/uml-sdk.cms

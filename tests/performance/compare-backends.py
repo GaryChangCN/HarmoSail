@@ -58,6 +58,8 @@ class Guest:
         while True:
             while b'\n' in self.buffer:
                 line, self.buffer = self.buffer.split(b'\n', 1)
+                if b'Kernel panic - not syncing:' in line:
+                    raise RuntimeError('Guest kernel panic: ' + line.decode(errors='replace'))
                 if not line.startswith(b'DSHG1 '):
                     continue
                 event = json.loads(line[6:])
@@ -153,6 +155,8 @@ def main():
     for name in ('dsh-source', 'work', 'uml', 'output'):
         p.add_argument('--' + name, type=Path, required=True)
     p.add_argument('--repeats', type=int, default=3)
+    p.add_argument('--backend', choices=('both', 'tinyemu', 'harmosail'), default='both')
+    p.add_argument('--smoke', action='store_true', help='Only boot, inventory, exit-status and clean-close checks')
     a = p.parse_args()
     assert 1 <= a.repeats <= 20
     a.output.mkdir(parents=True, exist_ok=True)
@@ -174,6 +178,8 @@ def main():
     failed = False
     for trial in range(a.repeats):
         order = ['tinyemu', 'harmosail'] if trial % 2 == 0 else ['harmosail', 'tinyemu']
+        if a.backend != 'both':
+            order = [a.backend]
         for backend in order:
             label = f'{trial+1}-{backend}'
             directory = a.work / label
@@ -187,16 +193,16 @@ def main():
                     subprocess.run(['cp', '--reflink=auto', a.work / 'riscv64.ext4', disk], check=True)
                     cfg = dict(version=1, machine='riscv64', memory_size=256,
                                bios=str(a.work / 'bbl64.bin'), kernel=str(a.work / 'kernel-riscv64.bin'),
-                               cmdline='console=hvc0 root=/dev/vda rw rootflags=sync,noatime init=/sbin/init',
+                               cmdline='console=hvc0 root=/dev/vda rw init=/sbin/init',
                                drive0={'file': str(disk)})
                     config = directory / 'guest.cfg'
                     config.write_text(json.dumps(cfg))
                     argv = ['node', '--jitless', str(Path(__file__).with_name('tinyemu-console.mjs')),
                             str(a.dsh_source), str(a.work / 'native'), str(config)]
                 else:
-                    disk = directory / 'root.img'
+                    disk = directory / 'harmosail-vm-comparison.img'
                     subprocess.run(['cp', '--reflink=auto', a.work / 'harmosail.img', disk], check=True)
-                    env.update(HARMOSAIL_TEST_STARTER=str(disk), HARMOSAIL_DATA_DIR=str(directory),
+                    env.update(HARMOSAIL_TEST_STARTER=disk.name, HARMOSAIL_DATA_DIR=str(directory),
                                HARMOSAIL_TEST_BOOT_OPTION='single-cpu')
                     argv = [str(a.uml / 'run-full'), str(a.uml / 'pure/libharmosail_linux.so')]
                 subprocess.run(['sudo', 'sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches'], check=True)
@@ -209,7 +215,7 @@ def main():
                 guest.command(['sh', '-c', 'test "$(cat /sys/devices/system/cpu/online)" = 0 && echo ONE_CPU'], 'ONE_CPU\n')
                 check = guest.command(['sh', '-c', 'printf out; printf err >&2; exit 7'], 'out', 7)
                 assert check['stderr'] == 'err', check
-                for repetition in range(3):
+                for repetition in range(0 if a.smoke else 3):
                     for name, argv, expected in workloads():
                         result = guest.command(argv, expected)
                         if name == 'gh_version':

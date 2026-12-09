@@ -17,6 +17,9 @@ prepare)
         --cc /usr/bin/cc --output "$work/native"
     python3 tests/performance/prepare-roots.py dsh-source "$work" "$records"
     cp "$work/native/BUILD.json" "$records/tinyemu-build.json"
+    python3 tests/performance/compare-backends.py --dsh-source "$PWD/dsh-source" \
+        --work "$work" --uml "$RUNNER_TEMP/uml" --output "$records/preflight" \
+        --backend tinyemu --repeats 1 --smoke
     ;;
 run)
     python3 scripts/check-kernarium-link.py "$RUNNER_TEMP/uml/pure/libharmosail_linux.so"

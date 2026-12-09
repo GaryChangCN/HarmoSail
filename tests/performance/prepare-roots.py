@@ -54,6 +54,7 @@ agent = source / 'runtime/ohos/linux/guest-agent.py'
 init = '''#!/bin/sh
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 mount -t proc proc /proc || exit 1
+mount -o remount,sync,noatime / || exit 1
 mount -t sysfs sys /sys || exit 1
 mkdir -p /dev/pts /run
 mount -t devpts devpts /dev/pts || exit 1
