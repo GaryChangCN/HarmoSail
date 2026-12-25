@@ -67,7 +67,7 @@ class Page:
 <h1>{t("Debian Linux", "Debian Linux")}<br><em>{t("on HarmonyOS.", "在鸿蒙上运行")}</em></h1>
 <p class="desc">{t("A terminal when you need to work. A GPU desktop when you need windows. One Debian system, with your files and processes shared across both.", "打开终端开始工作，需要窗口时再启动 GPU 桌面。文件、进程和网络，都在同一套 Debian 中。")}</p>
 <div class="actions">{first}{second}</div>
-<p class="store-note">{t('Listed as 鸿舟 on Huawei AppGallery.', '应用市场内名称为「鸿舟」。')} {link('changelog.html', t('What’s new in 0.1.1 →', '查看 0.1.1 更新 →'))}</p>
+<p class="store-note">{t('Listed as 鸿舟 on Huawei AppGallery.', '应用市场内名称为「鸿舟」。')} {link('changelog.html', t('What’s new in 0.1.2 →', '查看 0.1.2 更新 →'))}</p>
 <p class="credit">{t("Inspired by imxieyi’s", "受")} {link(UPSTREAM, "Kernarium")} {t("and using parts of its implementation.", "（作者 imxieyi）启发，并使用其部分实现。")}</p></div>
 <div class="devices"><div class="rear">{self.art("pura-inner-desktop",True)}</div><div class="front">{self.art("pura-cover-desktop",True)}</div></div></div></section>'''
         cards = ''.join(f'<article class="card"><h3>{t(en,zh)}</h3><p>{t(a,b)}</p></article>' for en,zh,a,b in FEATURES[:3])

@@ -103,7 +103,12 @@ ROADMAP = [('Application startup performance',
   'shipping features. Android work remains deferred while Linux is developed.',
   '改善宿主键盘、GPU、音频和应用兼容性。用户态 JIT、Wine／Proton 尚非可用发行功能；当前聚焦 Linux，Android 暂缓。')]
 
-CHANGES = [('2026-12-08',
+CHANGES = [('2026-12-26',
+  '0.1.2 · Terminal shortcuts and reading mode',
+  '0.1.2 · 终端快捷键与阅读模式',
+  'Customize shortcut keys and choose a compact, full or automatic keyboard layout. Hide the keyboard to select text or page through output. Each session adapts to the available terminal size.',
+  '自定义快捷键和按键大小，选择精简、完整或自动键盘布局。收起键盘即可选字、滑动翻页或回到光标，各会话随终端可用空间调整行列数。', ''),
+ ('2026-12-08',
   '0.1.1 · Available on Huawei AppGallery',
   '0.1.1 · 华为应用市场下载',
   'HarmoSail / 鸿舟 is available on Huawei AppGallery under the name 鸿舟. This release includes Debian 13, '

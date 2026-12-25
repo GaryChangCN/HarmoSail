@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-26
+
+- Customize terminal shortcuts in Settings. Drag keys to reorder them, choose a key size and add the keyboard switch to alternate between the system input method and the built-in keyboard. Preferences are saved locally.
+- Choose Compact, Full or Auto for the built-in keyboard. Fit up to 16 shortcuts on one row when space permits and keep the layout stable when the system keyboard opens.
+- Hide the keyboard to select text or page through output without losing a draft. Use the reading toolbar to return to the cursor or resume typing.
+- Resize each terminal session independently when the window or keyboard changes. Improve cursor positioning, text reflow and modifier key feedback.
+
 ## 0.1.1 — 2026-12-08
 
 - Available on [Huawei AppGallery](https://appgallery.huawei.com/app/detail?id=cn.garychang.harmonsail) as 「鸿舟」. The project is named HarmoSail / 鸿舟.
