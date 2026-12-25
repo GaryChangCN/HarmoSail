@@ -9,7 +9,8 @@ import { hasPrivacyConsent } from '../privacy/PrivacyPolicy';
 export default class EntryAbility extends UIAbility {
   private page: string = 'pages/Index';
 
-  onCreate(want: Want): void {
+  onCreate(want: Want, launch: AbilityConstant.LaunchParam): void {
+    AppStorage.setOrCreate<number>('lastExitReason', launch.lastExitReason);
     initializeAppearance(this.context);
     AppStorage.setOrCreate<boolean>('umlMicWanted', false);
     const backend = String(want.parameters?.backend ?? '');

@@ -3,6 +3,8 @@ import guest, { TerminalFrame, TerminalViewport } from 'libharmosail.so';
 import { util } from '@kit.ArkTS';
 import { terminalAgent } from './TerminalAgent';
 import { TerminalInput, TerminalGrid, terminalText } from './TerminalInput';
+import { HomeRequest, HomeReply, homeFrames } from '../storage/HomeTree';
+import { installList } from './OptionalTools';
 
 export class TerminalSession {
   id: string;
@@ -43,6 +45,7 @@ export class TerminalSession {
 export interface SshState { enabled: boolean; busy: boolean; message: string; fingerprint: string; }
 
 export interface DesktopState { phase: string; app: string; }
+export interface ToolsState { installed: string[]; busy: boolean; message: string; }
 
 export interface LinuxInfo {
   distribution: string; kernel: string; architecture: string;
@@ -51,6 +54,9 @@ export interface LinuxInfo {
 }
 
 interface BrokerEvent {
+  home?: HomeReply;
+  installed?: string[];
+  installing?: boolean;
   rows?: number;
   cols?: number;
   fingerprint?: string;
@@ -67,6 +73,7 @@ interface BrokerEvent {
   seq?: number;
 }
 interface BrokerCommand {
+  packages?: string[];
   rows?: number;
   cols?: number;
   enabled?: boolean;
@@ -88,6 +95,34 @@ export class TerminalSessions {
   private wire: string = '';
   private bootstrapSent: boolean = false;
   onDesktop: (state: DesktopState) => void = () => {};
+  onTools: (state: ToolsState) => void = () => {};
+  onHome: (reply: HomeReply) => void = () => {};
+  private homeId: number = 0;
+
+  requestTools(): void {
+    if (this.ready) this.enqueue({ op: 'tools', id: '0' });
+  }
+
+  installTools(names: string[]): boolean {
+    const packages = installList(names, []);
+    if (!this.ready || !packages.length || packages.length !== names.length || this.sessions.length >= 8) return false;
+    this.enqueue({ op: 'install', id: String(this.nextId++), rows: this.grid.rows, cols: this.grid.cols,
+      packages: packages });
+    return true;
+  }
+
+  nextHomeId(): number {
+    return ++this.homeId;
+  }
+
+  sendHome(request: HomeRequest): boolean {
+    if (!this.ready) return false;
+    const frames = homeFrames(request);
+    if (!frames.length) return false;
+    this.queue.push(...frames);
+    this.flush();
+    return true;
+  }
 
   onSsh: (state: SshState) => void = () => {};
   setSsh(enabled: boolean, key: string): void {
@@ -233,7 +268,11 @@ export class TerminalSessions {
   }
 
   private event(event: BrokerEvent): void {
-    if (event.kind === 'ssh') {
+    if (event.kind === 'home' && event.home) {
+      this.onHome(event.home);
+    } else if (event.kind === 'tools') {
+      this.onTools({ installed: event.installed ?? [], busy: event.busy === true, message: event.message ?? '' });
+    } else if (event.kind === 'ssh') {
       this.onSsh({ enabled: event.enabled === true, busy: event.busy === true, message: event.message ?? '', fingerprint: event.fingerprint ?? '' });
     } else if (event.kind === 'system_info' && event.info) {
       this.onSystemInfo(event.info);
@@ -245,7 +284,9 @@ export class TerminalSessions {
       this.changed();
     } else if (event.kind === 'opened') {
       const id = event.id;
-      this.sessions.push(new TerminalSession(id, (text: string) => this.send(text, id), event.rows, event.cols));
+      const session = new TerminalSession(id, (text: string) => this.send(text, id), event.rows, event.cols);
+      if (event.installing) session.name = '安装扩展工具';
+      this.sessions.push(session);
       this.select(id);
     } else if (event.kind === 'resized') {
       const session = this.sessions.find((item: TerminalSession) => item.id === event.id);

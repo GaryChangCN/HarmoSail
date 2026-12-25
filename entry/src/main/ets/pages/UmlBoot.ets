@@ -7,6 +7,11 @@ import { AppearanceSettings } from '../components/AppearanceSettings';
 import { AppPalette, makePalette } from '../theme/Appearance';
 import { TerminalSessions, TerminalSession, DesktopState, LinuxInfo, SshState } from '../input/TerminalSessions';
 import { SettingsAbout } from '../components/SettingsAbout';
+import { DiagnosticPanel } from '../components/DiagnosticPanel';
+import { appendBootLog } from '../input/DiagnosticText';
+import { OptionalTools } from '../components/OptionalTools';
+import { HomeExportPanel } from '../components/HomeExportPanel';
+import { discardHomeArchives } from '../storage/HomeArchive';
 import { MobileTerminal } from '../components/MobileTerminal';
 import { DesktopSurface } from '../components/DesktopSurface';
 import { DesktopTrackpad } from '../input/DesktopTrackpad';
@@ -191,7 +196,7 @@ struct UmlBoot {
   private detailScroller: Scroller = new Scroller();
   private menuOffset: number = 0;
 
-  @State showBootLog: boolean = false;
+  @State bootLog: string = '';
   private bootDisk: string = '';
   @State currentResolution: string = '';
   @StorageLink('desktopMouseMode') mouseMode: boolean = false;
@@ -288,7 +293,8 @@ struct UmlBoot {
     const selected = this.sessions.active();
     this.currentTerminal = this.sessions.activeId;
     if (!this.terminalsReady && this.sessions.ready && this.settings &&
-      (this.settingsPage === 'storage' || this.settingsPage === 'performance')) this.sessions.requestSystemInfo();
+      (this.settingsPage === 'storage' || this.settingsPage === 'performance' ||
+        this.settingsPage === 'diagnostics')) this.sessions.requestSystemInfo();
     this.terminalsReady = this.sessions.ready;
     this.shellVisible = this.sessions.ready;
     this.terminalName = selected?.name ?? '无终端';
@@ -393,6 +399,7 @@ struct UmlBoot {
     try {
       if (this.useNative) {
         const context = this.getUIContext().getHostContext()!;
+        discardHomeArchives(context.cacheDir);
         this.mobileDesktop = hasBundledDesktop(context);
         await this.prepareAndStart();
       } else {
@@ -871,6 +878,7 @@ struct UmlBoot {
       const parts = text.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').split(query);
       for (let i = 0; i < parts.length; i++) {
         const visible = parts[i].replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\x1bM|[\r\x00]/g, '');
+        if (!this.shellVisible && this.mobileDesktop) this.bootLog = appendBootLog(this.bootLog, visible);
         this.output = (this.output + visible).slice(-48000);
         if (this.mobileDesktop && !this.shellVisible) {
           // Hide the boot transcript until the first login or shell prompt.
@@ -1038,7 +1046,7 @@ struct UmlBoot {
   }
 
   private menuPageChanged(): void {
-    if (this.settingsPage !== 'home' && this.settingsPage !== 'shortcuts') {
+    if (this.settingsPage !== 'home' && this.settingsPage !== 'shortcuts' && this.settingsPage !== 'export') {
       setTimeout(() => { this.detailScroller.scrollTo({ xOffset: 0, yOffset: 0 }); }, 0);
     }
   }
@@ -1051,14 +1059,16 @@ struct UmlBoot {
       this.sessions.requestSsh();
       this.sshCommands = guest.terminalSshAddresses();
     }
-    if (page === 'storage' || page === 'performance') {
+    if (page === 'storage' || page === 'performance' || page === 'diagnostics') {
       this.sessions.onSystemInfo = (info: LinuxInfo) => { this.linuxInfo = info; };
       this.sessions.requestSystemInfo();
+    }
+    if (page === 'storage' || page === 'performance') {
       const dir = this.getUIContext().getHostContext()!.filesDir;
       this.hostFreeBytes = statfs.getFreeSizeSync(dir);
       try { this.diskBytes = fileIo.statSync(dir + '/' + this.bootDisk).size; } catch (_) {}
     }
-    this.detailScroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    if (page !== 'export') this.detailScroller.scrollTo({ xOffset: 0, yOffset: 0 });
   }
 
   private menuBack(): void {
@@ -1077,6 +1087,8 @@ struct UmlBoot {
       case 'shortcuts': return '键盘快捷键';
       case 'appearance': return '外观设置';
       case 'software': return '预装软件';
+      case 'tools': return '扩展工具';
+      case 'export': return '导出用户目录';
       case 'network': return '网络';
       case 'storage': return 'Linux 版本';
       case 'performance': return '性能与资源';
@@ -1121,6 +1133,8 @@ struct UmlBoot {
     this.sectionTitle('系统')
     this.menuRow('Linux 版本', '发行版、内核与架构', 'storage')
     this.menuRow('预装软件', '开发工具与图形应用', 'software')
+    this.menuRow('扩展工具', '选择并安装 Debian 命令行工具', 'tools')
+    this.menuRow('导出用户目录', '勾选文件或目录，保存为 ZIP', 'export')
     this.menuRow('性能与资源', 'CPU、内存与存储空间', 'performance')
     this.menuRow('网络', '虚拟网卡与本地服务', 'network')
     this.menuRow('权限', '桌面截图、麦克风与位置访问', 'permissions')
@@ -1194,6 +1208,15 @@ struct UmlBoot {
       this.menuText('鸿舟精简桌面与内置文件窗口、Weston、Mousepad 编辑器、foot 图形终端；另附 Thunar 文件管理器。')
       this.sectionTitle('网络工具')
       this.menuText('iproute2、iputils-ping、ca-certificates。npm 默认使用 npmmirror 镜像。')
+    } else if (this.settingsPage === 'tools') {
+      if (this.active && this.terminalsReady && !this.sleeping) {
+        OptionalTools({ sessions: this.sessions, openTerminal: () => {
+          this.closeDisplay();
+          this.settings = false;
+        } })
+      } else {
+        this.menuText('请先启动内置 Debian 并等待本地终端就绪。')
+      }
     } else if (this.settingsPage === 'network') {
       this.sectionTitle('虚拟网卡')
       this.menuText('Debian 使用 virtio 虚拟网卡，通过宿主的用户态网络访问互联网，共用手机当前的 Wi-Fi 或移动网络。')
@@ -1266,13 +1289,9 @@ struct UmlBoot {
       if (this.gnssPower >= 0) { GuestLocation({ powered: this.gnssPower === 1 }) }
       if (!this.supportsMic && this.gnssPower < 0) this.menuText('当前会话未启用麦克风或位置设备。')
     } else if (this.settingsPage === 'diagnostics') {
-      this.menuText('日志仅用于排查问题，分享前请检查其中的文件路径、地址与其他个人信息。')
-      Button(this.showBootLog ? '收起启动日志' : '查看启动日志').id('settings-boot-log').sessionKey(this.palette)
-        .onClick(() => { this.showBootLog = !this.showBootLog; })
-      if (this.showBootLog) {
-        Text(this.output).id('uml-boot-log').fontFamily('monospace').fontSize(12).lineHeight(18)
-          .fontColor(this.palette.secondary).copyOption(CopyOptions.LocalDevice).width('100%')
-      }
+      DiagnosticPanel({ status: this.status + (this.linuxInfo ? '\n' + this.linuxInfo.distribution +
+        ' · ' + this.linuxInfo.architecture + '\n内核 · ' + this.linuxInfo.kernel : ''),
+        logs: this.bootLog || (this.shellVisible ? '' : this.output) })
     } else {
       SettingsAbout({ page: $settingsPage })
     }
@@ -1306,6 +1325,12 @@ struct UmlBoot {
         }.id('settings-menu-scroll').layoutWeight(1).width('100%').align(Alignment.TopStart)
       } else if (this.settingsPage === 'shortcuts') {
         ShortcutSettings()
+      } else if (this.settingsPage === 'export') {
+        if (this.active && this.terminalsReady) {
+          HomeExportPanel({ sessions: this.sessions })
+        } else {
+          Text('请先启动内置 Debian 并等待本地终端就绪。').padding(20).fontColor(this.palette.secondary)
+        }
       } else {
         Scroll(this.detailScroller) {
           Column({ space: 14 }) { this.settingsDetail() }

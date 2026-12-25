@@ -9,6 +9,9 @@ python3 scripts/prepare-image.py
 cmake -S . -B .work/host -DCMAKE_BUILD_TYPE=Release
 cmake --build .work/host --parallel
 ctest --test-dir .work/host --output-on-failure
+python3 scripts/prepare-terminal-agent.py --check
+python3 tests/debian-tools.py
+node --experimental-transform-types --test tests/debian-tools.mjs
 ```
 
 `host.yml` 检查运行时、磁盘导入、终端、鼠标和键盘逻辑。`aot-differential.yml` 在 ARM64 runner 对照原生结果、解释器、基本块和签名代码，检查访存、原子、页权限、故障及重试。云端通过不代表设备渲染、签名与输入已经通过。
@@ -25,6 +28,25 @@ ctest --test-dir .work/host --output-on-failure
 2. 用 `printf 'persistent\n' > ~/harmosail-check.txt; sync` 写入文件，正常关闭并重开，读回同一文件。
 3. 检查可写层默认容量及资源设置的扩容。扩容前后核对文件，容量只增不减。
 4. 切换终端和桌面后，检查同一个后台进程仍存在。结束应用后只承诺磁盘持久化，不要求恢复被终止的 shell。
+
+## 诊断、扩展工具与用户目录导出
+
+用独立的 Debian 测试盘。宿主测试使用合成目录和随包代理，不会执行安装命令。真机按以下步骤检查。
+
+1. 在「诊断」中分别复制诊断和全部日志，粘贴到本机临时笔记。前者应与屏幕摘要相同，后者增加本次保留的启动日志。检查系统没有提供崩溃摘要时两个按钮仍可用。终端里输入的测试文字和 ZIP 文件内容不应出现在诊断中。
+2. 记下现有终端中的工作目录，在「扩展工具」勾选一个尚未安装的小工具。取消时不应开新终端。确认后检查独立本地终端中的 APT 输出。安装成功后刷新状态，重开同一测试盘验证命令可运行，原终端目录应保持不变。另查离线失败、会话已满、重复点击和全部已安装的情况。
+3. 在本地终端执行以下命令，使用新建的临时目录，避免混入个人文件。
+
+   ```sh
+   sample=$(mktemp -d "$HOME/export-test.XXXXXX") &&
+     mkdir -p "$sample/资料/空目录" "$sample/其他" &&
+     printf 'example\n' > "$sample/资料/hello.txt" &&
+     touch "$sample/其他/omit.txt" "$sample/资料/.hidden" &&
+     ln -s ../其他 "$sample/资料/link" &&
+     sha256sum "$sample/资料/hello.txt"
+   ```
+
+4. 在「导出用户目录」展开样本目录，只勾选「资料」。折叠再展开，核对父目录半选、同级「其他」未选。保存到系统文件选择器指定的新文件，解压后核对相对路径、空目录和文件校验值。压缩包不应包含「其他」、链接或隐藏项。再检查整目录勾选后排除子项、开启隐藏项、取消压缩、取消保存和空间不足。失败时检查原文件完好，可再次发起导出。
 
 ## 终端与桌面
 

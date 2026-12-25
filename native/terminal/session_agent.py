@@ -14,6 +14,8 @@ import time
 import tty
 import platform
 from desktop_service import DesktopService
+from home_export import HomeExport
+from optional_tools import install_command, ToolQuery
 from ssh_service import SshService
 from pathlib import Path
 
@@ -37,8 +39,9 @@ def set_size(fd, rows, cols):
 
 
 class Session:
-    def __init__(self, ident, rows, cols):
+    def __init__(self, ident, rows, cols, install=None):
         self.id = ident
+        self.installing = install is not None
         master, slave = os.openpty()
         set_size(slave, rows, cols)
         pid = os.fork()
@@ -54,6 +57,8 @@ class Session:
                 env = dict(os.environ, TERM='xterm-256color')
                 for key in ('XDG_VTNR', 'XDG_SESSION_ID'):
                     env.pop(key, None)
+                if install:
+                    os.execve(install[0], install, env)
                 # Shell startup files keep the user's aliases and environment.
                 # History is appended after each command, including abnormal app exits.
                 env['PROMPT_COMMAND'] = (env.get('PROMPT_COMMAND', '') + '; history -a').lstrip('; ')
@@ -123,6 +128,8 @@ def main():
     ssh = SshService()
     ssh_last = None
     desktop = DesktopService()
+    home = HomeExport()
+    tools = ToolQuery()
     desktop_last = None
     sessions = {}
     used_ids = set()
@@ -154,6 +161,22 @@ def main():
         if value.get('op') == 'system_info':
             emit('system_info', info=system_info())
             return
+        if value.get('op') == 'tools':
+            try:
+                tools.start()
+            except OSError:
+                emit('tools', message='无法读取 Debian 软件包状态')
+            return
+        if value.get('op') == 'home':
+            try:
+                reply = home.request(value)
+                if reply:
+                    emit('home', home=reply)
+            except (OSError, ValueError, TypeError):
+                if value.get('token') == home.token:
+                    home.stop()
+                emit('home', home=dict(action='failed', token=value.get('token')))
+            return
         if value.get('op') == 'desktop':
             emit('desktop', **desktop.request(value.get('app', '')))
             return
@@ -161,15 +184,20 @@ def main():
         if not isinstance(ident, str) or not ident.isdecimal() or len(ident) > 8:
             raise ValueError('Invalid terminal ID')
         op = value.get('op')
-        if op == 'open':
+        if op in ('open', 'install'):
+            install = None
+            if op == 'install':
+                if any(s.installing for s in sessions.values()):
+                    raise ValueError('已有工具安装正在运行')
+                install = install_command(value.get('packages'))
             if ident in used_ids or len(sessions) >= MAX_SESSIONS:
                 raise ValueError('Terminal limit reached or ID already used')
             rows, cols = dimensions(value)
-            session = Session(ident, rows, cols)
+            session = Session(ident, rows, cols, install)
             sessions[ident] = session
             used_ids.add(ident)
             selector.register(session.fd, selectors.EVENT_READ, session)
-            emit('opened', ident, rows=rows, cols=cols)
+            emit('opened', ident, rows=rows, cols=cols, installing=session.installing)
             return
         session = sessions.get(ident)
         if session is None or session.closing:
@@ -196,6 +224,13 @@ def main():
     emit('ready', limit=MAX_SESSIONS)
     try:
         while True:
+            packages = tools.poll()
+            if packages is not None:
+                emit('tools', busy=any(s.installing for s in sessions.values()), **packages)
+            if home.pid and len(outgoing) < 131072:
+                reply = home.poll()
+                if reply:
+                    emit('home', home=reply)
             ssh.poll()
             ssh_state = ssh.snapshot()
             if ssh_state != ssh_last:
@@ -228,7 +263,8 @@ def main():
                         session.close()
                         del sessions[session.id]
                         emit('exited', session.id, code=os.waitstatus_to_exitcode(status))
-            for key, _ in selector.select(0.05 if outgoing or any(s.pending for s in sessions.values()) else 0.25):
+            delay = 0.05 if outgoing or any(s.pending for s in sessions.values()) else 0.25
+            for key, _ in selector.select(0.005 if home.pid else delay):
                 if key.fd == 0:
                     data = os.read(0, 8192)
                     if not data:
@@ -264,6 +300,8 @@ def main():
                         remove_fd(session)
                         session.eof = True
     finally:
+        home.stop()
+        tools.close()
         ssh.close()
         for session in sessions.values():
             session.close()
