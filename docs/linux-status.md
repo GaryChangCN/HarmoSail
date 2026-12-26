@@ -1,6 +1,6 @@
 # Linux 功能范围
 
-默认产品运行 Debian 13，ARM64 UML 内核由宿主 CPU 执行，用户态采用解释器、Kernarium 基本块和选定代码的签名 AOT。完整功能说明见 [README](../README.zh-CN.md)。
+默认产品运行 Debian 13，ARM64 UML 内核由宿主 CPU 执行，Debian 用户程序由完整 Kernarium 执行，默认[关闭 AOT](aot.md)。完整功能说明见 [README](../README.zh-CN.md)。
 
 | 模块 | 当前范围 |
 | --- | --- |
