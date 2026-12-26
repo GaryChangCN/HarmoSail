@@ -13,7 +13,7 @@ const other = 'harmosail-vm-second.erofs';
 
 // Exercise the page's actual startup handlers with the native launch recorded.
 const page = readFileSync(new URL('../entry/src/main/ets/pages/UmlBoot.ets', import.meta.url), 'utf8');
-const handlers = ['startNative', 'resolveResize', 'onBackPress'].map(name => {
+const handlers = ['startNative', 'resolveResize', 'onBackPress', 'manageLinux'].map(name => {
   const start = page.indexOf(' ' + name + '(');
   assert.notEqual(start, -1);
   return page.slice(start, page.indexOf('\n  }', start) + 4);
@@ -35,6 +35,29 @@ function bootFixture(current, target) {
     overlaySize: () => boot.current, getUIContext: () => ({ getHostContext: () => ({}) })
   });
 }
+
+test('cancelling maintenance keeps the settings page and running Linux session', () => {
+  const boot = bootFixture(2048, 4096);
+  let dialog;
+  let shutdowns = 0;
+  Object.assign(boot, {
+    active: true, settings: true, maintenanceNext: false,
+    sessions: { ready: true, powerOff: () => shutdowns++ },
+    getUIContext: () => ({ showAlertDialog: options => { dialog = options; } })
+  });
+  boot.manageLinux();
+  dialog.primaryButton.action();
+  assert.equal(boot.settings, true);
+  assert.equal(boot.maintenanceNext, false);
+  assert.equal(shutdowns, 0);
+  assert.equal(boot.overlayRequest, capacityRequest(disk, 2048, 4096));
+
+  boot.manageLinux();
+  dialog.secondaryButton.action();
+  assert.equal(boot.settings, false);
+  assert.equal(boot.maintenanceNext, true);
+  assert.equal(shutdowns, 1);
+});
 
 test('resize waits for explicit confirmation and starts at most once', () => {
   for (const [current, target] of [[8192, 2048], [8192, 4096], [4096, 2048], [2048,8192], [4096,8192]]) {
