@@ -37,6 +37,11 @@ if [ "$layered" = 1 ]; then
     if [ -f /state/migrated/complete ]; then writable=/state/migrated; fi
     mkdir -p "$writable/upper" "$writable/work" || exit 1
     mount -t overlay -o "lowerdir=/lower,upperdir=$writable/upper,workdir=$writable/work" overlay /newroot || exit 1
+    case " $cmdline " in
+        *" ubd2=harmosail-projects "*)
+            /sbin/grow-root ubdc && /sbin/mount-projects ||
+                { echo 'HarmoSail: cannot mount /mnt/projects; detach the project disk in Linux management.'; exit 1; } ;;
+    esac
     mkdir -p /newroot/.uml-lower /newroot/.uml-state || exit 1
     mount -o move /lower /newroot/.uml-lower || exit 1
     mount -o move /state /newroot/.uml-state || exit 1

@@ -109,6 +109,8 @@ int harmosail_native_run_v4(const struct harmosail_host *ops, int argc, char **a
 		if (layered) boot_args[argc++] = upper_arg;
         if (layered && harmosail_disk_for_path("harmosail-migration-source") >= 0)
             boot_args[argc++] = "ubd2r=harmosail-migration-source";
+		if (layered && harmosail_disk_for_path("harmosail-projects") >= 0)
+			boot_args[argc++] = "ubd2=harmosail-projects";
 		if (android) boot_args[argc++] = android_data_arg;
 		/* Stock Android labels Virtio GPU at slot 0 and battery at slot 1. */
 		int display = harmosail_display_start(display_arg, sizeof(display_arg));

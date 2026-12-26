@@ -9,7 +9,10 @@ python3 scripts/prepare-image.py
 cmake -S . -B .work/host -DCMAKE_BUILD_TYPE=Release
 cmake --build .work/host --parallel
 ctest --test-dir .work/host --output-on-failure
+node --experimental-transform-types --test tests/overlay-capacity.mjs
 ```
+
+在 Linux 上安装 e2fsprogs 后，CTest 会运行 `offline-overlay-resize`。测试使用临时稀疏盘，不需要挂载文件系统或连接手机。它检查反复调整后的文件读写、错误副本、过期请求、目录锁和中断清理。
 
 `host.yml` 检查运行时、磁盘导入、终端、鼠标和键盘逻辑。`aot-differential.yml` 在 ARM64 runner 对照原生结果、解释器、基本块和签名代码，检查访存、原子、页权限、故障及重试。云端通过不代表设备渲染、签名与输入已经通过。
 
@@ -23,7 +26,11 @@ ctest --test-dir .work/host --output-on-failure
 
 1. 安装签名 HAP，进入终端，执行 `uname -a`、`cat /etc/os-release`、`node --version`、`npm --version`、`dsh --version`。
 2. 用 `printf 'persistent\n' > ~/harmosail-check.txt; sync` 写入文件，正常关闭并重开，读回同一文件。
-3. 检查可写层默认容量及资源设置的扩容。扩容前后核对文件，容量只增不减。
+3. 在独立的旧版测试盘安装软件并创建带权限的文件、符号链接和校验清单。覆盖安装后核对系统镜像摘要、`sha256sum -c`、`stat`、`readlink` 和软件输出。更改内存后重启，不应触发磁盘调整。
+   - 在「Linux 管理」分别测试 2 → 8 → 2 和 8 → 2 → 8 GiB，覆盖 4 GiB、撤销、启动确认、返回键和改选。每轮核对 `df -h /`、校验清单及新文件读写。检查恢复点后再清理。
+   - 检查空间不足、目标太小、复制中断和试启动中断。重新打开后原系统应可启动，未确认的调整不应重复。验证手动回退后仍能切回。
+   - 选择「关机并管理磁盘」，在「磁盘管理」中启用项目盘，检查 `findmnt /mnt/projects` 和文件读写，卸载再挂载确认文件保留。挂载点非空时确认原文件不被遮盖。
+   - 导出完整备份，修改测试文件，导入并检查恢复内容、恢复点和项目盘。截断副本的导入应失败，当前系统不变。测试过程中不要清空应用或修改真实用户磁盘。
 4. 切换终端和桌面后，检查同一个后台进程仍存在。结束应用后只承诺磁盘持久化，不要求恢复被终止的 shell。
 
 ## 终端与桌面

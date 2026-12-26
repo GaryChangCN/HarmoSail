@@ -39,7 +39,7 @@ Application views captured on Pura X Max. Select an image for a closer look.
 | Windows and input | Float or maximize windows, drag their title bars and resize their borders. Choose direct touch or trackpad-style mouse input. In mouse mode, tap to click, double-tap and hold to drag, or long-press for right click. Use the HarmonyOS keyboard with Esc, Tab, arrows and Ctrl shortcuts. |
 | Foldable screens | Render at physical display resolution; opening the keyboard does not change the Linux display mode. Pura X Max inner/cover switching preserves the running desktop and maximized Files window. |
 | Appearance and settings | App Settings → Appearance provides System, Light and Dark modes and Green, Blue, Purple and Graphite palettes, with Blue as the default. Separate pages cover resources, Linux version, networking, preinstalled software, background operation and licenses. |
-| Storage and resources | A read-only Debian system with a persistent writable overlay, initially 2 GiB and expandable to 4 or 8 GiB. CPU and memory limits are configurable. In-place upgrades retain user data. |
+| Storage and resources | Debian uses a read-only base and a persistent writable overlay. The overlay starts at 2 GiB and can grow or shrink between 2, 4 and 8 GiB. CPU and memory limits are configurable. In-place upgrades retain user data. |
 | Networking | A virtual network provides guest internet access. Host loopback port 8080 forwards to Debian, so the phone browser can open local services without a bundled Chromium. |
 
 ### Mobile terminal
@@ -78,7 +78,7 @@ Open the authenticated launch URL printed by DSH. Keep its temporary token priva
 
 ### Upgrades and background operation
 
-Upgrading retains the writable disk. Development builds verify and update the bundled read-only system. Older disks missing desktop components can install them online without rebuilding user data. Existing installations can add the CLI tools after upgrading:
+An app upgrade reuses the installed Debian base and its writable disk as a pair. In **Settings → Linux management**, resize a copy, return to the previous system or mount a separate project disk at `/mnt/projects`. Export a backup outside the app before uninstalling or clearing app data. Backups contain private files and are unencrypted. Older disks missing desktop components can install them online without rebuilding user data. Existing installations can add the CLI tools after upgrading:
 
 ```sh
 sudo apt-get update && xargs -a /run/harmosail/cli-packages sudo apt-get install -y --no-install-recommends

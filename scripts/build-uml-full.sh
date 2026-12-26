@@ -149,6 +149,7 @@ HARMOSAIL_COMPLETE_BACKEND="$out/kernarium-linux" \
     python3 "$root/scripts/link-uml-target.py" "$sdk" "$out/pure/libharmosail_linux.so"
 python3 "$root/scripts/check-kernarium-link.py" "$out/pure/libharmosail_linux.so"
 c++ -std=c++17 -pthread -I"$root/native/runtime" "$root/native/runtime/uml_terminal.cpp" \
+    "$root/native/storage/overlay_resize.cpp" "$root/native/storage/volume_backup.cpp" -lz \
     "$root/tests/uml/full/session-statistics.cpp" -ldl -o "$out/session-statistics"
 (
     disks=$(mktemp -d "$out/statistics-data.XXXXXX")

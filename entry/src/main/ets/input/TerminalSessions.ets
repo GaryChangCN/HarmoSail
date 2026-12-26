@@ -96,6 +96,9 @@ export class TerminalSessions {
   requestSsh(): void {
     if (this.ready) this.enqueue({ op: 'ssh_status', id: '0' });
   }
+  onProbe: (size: number) => void = () => {};
+  probeVolume(): void { this.enqueue({ op: 'volume_probe', id: '0' }); }
+  powerOff(): void { this.enqueue({ op: 'poweroff', id: '0' }); }
   onSystemInfo: (info: LinuxInfo) => void = () => {};
   requestSystemInfo(): void {
     if (this.ready) this.enqueue({ op: 'system_info', id: '0' });
@@ -235,6 +238,8 @@ export class TerminalSessions {
   private event(event: BrokerEvent): void {
     if (event.kind === 'ssh') {
       this.onSsh({ enabled: event.enabled === true, busy: event.busy === true, message: event.message ?? '', fingerprint: event.fingerprint ?? '' });
+    } else if (event.kind === 'volume_probe') {
+      this.onProbe(event.enabled && event.info ? event.info.totalBytes : 0);
     } else if (event.kind === 'system_info' && event.info) {
       this.onSystemInfo(event.info);
     } else if (event.kind === 'desktop') {

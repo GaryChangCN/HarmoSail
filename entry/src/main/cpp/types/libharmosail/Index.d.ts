@@ -8,7 +8,11 @@ export const bootUml: (challenge: number) => Promise<string>;
 export const decompressStarter: (sourceFd: number, outputFd: number, offset?: number, length?: number) => number;
 export const hasAndroidLinux: () => boolean;
 export const hasNativeLinux: () => boolean;
-export const terminalStart: (filesDir: string, memoryMiB?: number, rootMiB?: number, image?: string, spaceTest?: boolean, cpus?: number) => void;
+export const terminalStart: (filesDir: string, memoryMiB?: number, rootMiB?: number, image?: string,
+  spaceTest?: boolean, cpus?: number, resizeFromMiB?: number) => void;
+export const terminalVolume: (filesDir: string, image: string, action: string, fd?: number) => string;
+export const terminalCleanResize: (filesDir: string) => boolean;
+export const terminalResizeRequiredBytes: (filesDir: string, image: string) => number;
 export const terminalCanGrowRoot: () => boolean;
 export const terminalCanBootStarter: () => boolean;
 export interface TerminalRun {

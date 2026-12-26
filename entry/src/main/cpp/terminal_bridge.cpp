@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "uml_terminal.hpp"
+#include "overlay_resize.hpp"
 #include "console_screen.hpp"
 #include "guest_frame_surface.hpp"
 #include <charconv>
@@ -41,26 +42,71 @@ napi_value androidAvailable(napi_env env, napi_callback_info) {
     return boolean(env, false);
 #endif
 }
+napi_value resizeRequiredBytes(napi_env env, napi_callback_info info) {
+    try {
+        size_t count = 2;
+        napi_value args[2], result;
+        if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok || count != 2)
+            throw std::invalid_argument("Missing overlay");
+        const auto bytes = harmosail::resizeRequiredBytes(textArg(env, args[0]), textArg(env, args[1], 160));
+        if (napi_create_double(env, static_cast<double>(bytes), &result) != napi_ok)
+            throw std::runtime_error("Cannot return overlay size");
+        return result;
+    } catch (const std::exception& e) { napi_throw_error(env, nullptr, e.what()); return nullptr; }
+}
+napi_value volume(napi_env env, napi_callback_info info) {
+    try {
+        size_t count = 4;
+        napi_value args[4], result;
+        int32_t fd = -1;
+        if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok || count < 3 ||
+            (count == 4 && napi_get_value_int32(env, args[3], &fd) != napi_ok))
+            throw std::invalid_argument("Missing volume arguments");
+        auto action = textArg(env, args[2], 16);
+        if (action != "status" && action != "confirm" && harmosail::uml::running())
+            throw std::runtime_error("Stop Linux before changing storage");
+        auto json = harmosail::volumeAction(textArg(env, args[0]), textArg(env, args[1], 160), action, fd);
+        if (napi_create_string_utf8(env, json.data(), json.size(), &result) != napi_ok)
+            throw std::runtime_error("Cannot return storage status");
+        return result;
+    } catch (const std::exception& e) { napi_throw_error(env, nullptr, e.what()); return nullptr; }
+}
+napi_value cleanResize(napi_env env, napi_callback_info info) {
+    try {
+        size_t count = 1;
+        napi_value arg;
+        if (napi_get_cb_info(env, info, &count, &arg, nullptr, nullptr) != napi_ok || count != 1)
+            throw std::invalid_argument("Missing disk directory");
+        if (harmosail::uml::running()) return boolean(env, false);
+        harmosail::discardInterruptedResize(textArg(env, arg));
+        return boolean(env, true);
+    } catch (const std::exception& e) { napi_throw_error(env, nullptr, e.what()); return nullptr; }
+}
 napi_value start(napi_env env, napi_callback_info info) {
     try {
-        napi_value args[6];
-        size_t count = 6;
+        napi_value args[7];
+        size_t count = 7;
         bool spaceTest = false;
-        double memory = 0, root = 0, cpus = 0;
+        double memory = 0, root = 0, cpus = 0, resizeFrom = 0;
         if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok || !count)
             throw std::invalid_argument("Missing application files directory");
         if (count > 1 && (napi_get_value_double(env, args[1], &memory) != napi_ok ||
             !harmosail::uml::supportsRamMiB(memory)))
             throw std::invalid_argument("Unsupported guest RAM size");
-        if (count > 2 && (napi_get_value_double(env, args[2], &root) != napi_ok || (root != 0 && root != 1024)))
+        if (count > 2 && (napi_get_value_double(env, args[2], &root) != napi_ok ||
+            !harmosail::uml::supportsRootMiB(root)))
             throw std::invalid_argument("Unsupported root disk capacity");
         if (count > 4 && napi_get_value_bool(env, args[4], &spaceTest) != napi_ok)
             throw std::invalid_argument("Expected a storage test flag");
         if (count > 5 && (napi_get_value_double(env, args[5], &cpus) != napi_ok ||
             (cpus != 0 && cpus != 1 && cpus != 2)))
             throw std::invalid_argument("Unsupported vCPU count");
+        if (count > 6 && (napi_get_value_double(env, args[6], &resizeFrom) != napi_ok ||
+            (resizeFrom != 0 && resizeFrom != 2048 && resizeFrom != 4096 && resizeFrom != 8192)))
+            throw std::invalid_argument("Invalid source capacity");
         harmosail::uml::start(textArg(env, args[0]), static_cast<unsigned>(memory), static_cast<unsigned>(root),
-                           count > 3 ? textArg(env, args[3]) : "", spaceTest, static_cast<unsigned>(cpus));
+                           count > 3 ? textArg(env, args[3]) : "", spaceTest, static_cast<unsigned>(cpus),
+                           static_cast<unsigned>(resizeFrom));
     }
     catch (const std::exception& e) { napi_throw_error(env, nullptr, e.what()); return nullptr; }
     napi_value v;
@@ -614,9 +660,12 @@ napi_value canBootStarter(napi_env env, napi_callback_info) { return boolean(env
 void registerTerminal(napi_env env, napi_value exports) {
     napi_property_descriptor methods[] = {
         {"hasNativeLinux", nullptr, available}, {"hasAndroidLinux", nullptr, androidAvailable}, {"terminalStart", nullptr, start},
+        {"terminalCleanResize", nullptr, cleanResize},
+        {"terminalResizeRequiredBytes", nullptr, resizeRequiredBytes},
         {"terminalSend", nullptr, send}, {"terminalRead", nullptr, read}, {"terminalCreateScreen", nullptr, createScreen<false>},
         {"terminalCreateStyledScreen", nullptr, createScreen<true>},
         {"terminalCreateViewport", nullptr, createViewport},
+        {"terminalVolume", nullptr, volume},
         {"terminalRunning", nullptr, running}, {"terminalStop", nullptr, stop},
         {"terminalEndReason", nullptr, endReason},
         {"terminalMemoryPressure", nullptr, memoryPressure}, {"terminalSessionVisible", nullptr, sessionVisible}, {"terminalTakeRestartNotice", nullptr, takeRestartNotice},

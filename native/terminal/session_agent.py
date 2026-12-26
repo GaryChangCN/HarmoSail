@@ -9,6 +9,8 @@ import os
 import selectors
 import signal
 import struct
+import subprocess
+import tempfile
 import termios
 import time
 import tty
@@ -150,6 +152,26 @@ def main():
             return
         if value.get('op') == 'ssh_status':
             emit('ssh', **ssh.snapshot())
+            return
+        if value.get('op') == 'poweroff':
+            os.sync()
+            subprocess.Popen(['sudo', '-n', 'systemctl', 'poweroff'], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        if value.get('op') == 'volume_probe':
+            try:
+                with tempfile.TemporaryFile(dir=Path.home()) as probe:
+                    marker = os.urandom(64)
+                    probe.write(marker)
+                    probe.flush()
+                    os.fsync(probe.fileno())
+                    probe.seek(0)
+                    # OverlayFS may expose the upper device for a regular file.
+                    # Directories on the same overlay have the same st_dev.
+                    valid = probe.read() == marker and Path.home().stat().st_dev == os.stat('/').st_dev
+                emit('volume_probe', enabled=valid, info=system_info())
+            except (OSError, ValueError):
+                emit('volume_probe', enabled=False)
             return
         if value.get('op') == 'system_info':
             emit('system_info', info=system_info())

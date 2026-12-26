@@ -39,6 +39,10 @@ static char overlay_name[192], overlay_temp[192];
 static struct disk overlay = {"harmosail-overlay", overlay_name, overlay_temp, -1,
 	256L << 20, harmosail_seed_begin, harmosail_seed_end};
 
+static char projects_name[192], projects_temp[192];
+static struct disk projects = {"harmosail-projects", projects_name, projects_temp, -1,
+	256L << 20, harmosail_seed_begin, harmosail_seed_end};
+
 static char android_name[192], android_temp[192];
 static struct disk android_data = {"harmosail-android-data", android_name, android_temp, -1,
 	4LL << 30, harmosail_android_data_begin, harmosail_android_data_end};
@@ -128,6 +132,29 @@ static int open_migration_source(void)
     return 0;
 }
 
+/* Only an explicit create request may initialize a missing project volume.
+ * The mount flag can be removed offline without unlinking the disk. */
+static int open_projects(const char *image)
+{
+	char create[192], enabled[192];
+	snprintf(create, sizeof(create), "%s.projects.new", image);
+	snprintf(enabled, sizeof(enabled), "%s.projects.on", image);
+	int fresh = faccessat(directory, create, F_OK, 0) == 0;
+	if (!fresh && errno != ENOENT) return -errno;
+	if (!fresh && faccessat(directory, enabled, F_OK, 0)) return errno == ENOENT ? 0 : -errno;
+	if (migration_fd >= 0) return -EBUSY;
+	snprintf(projects_name, sizeof(projects_name), "%s.projects.ext4", image);
+	snprintf(projects_temp, sizeof(projects_temp), ".%s.projects.initializing", image);
+	if (!fresh && faccessat(directory, projects_name, F_OK, 0)) return -errno;
+	int err = open_disk(&projects, fresh ? default_overlay_mib : 0);
+	if (err) return err;
+	struct stat a, b;
+	if (fstat(projects.fd, &a) || fstat(overlay.fd, &b)) return -errno;
+	if (a.st_dev == b.st_dev && a.st_ino == b.st_ino) return -EINVAL;
+	if (fresh && (renameat(directory, create, directory, enabled) || fsync(directory))) return -errno;
+	return 0;
+}
+
 static int open_starter(const char *image, unsigned root_mib)
 {
 	// Only names created in the app's imported-image directory are accepted.
@@ -156,7 +183,17 @@ static int open_starter(const char *image, unsigned root_mib)
 		snprintf(overlay_name, sizeof(overlay_name), "%s.state.ext4", image);
 		snprintf(overlay_temp, sizeof(overlay_temp), ".%s.state.initializing", image);
 		int err = open_migration_source();
-		return err ? err : open_disk(&overlay, root_mib > default_overlay_mib ? root_mib : default_overlay_mib);
+		if (err) return err;
+		char known[192];
+		snprintf(known, sizeof(known), "%s.known", image);
+		/* Once enrolled, a missing upper must lead to recovery, never a blank desktop. */
+		if (!faccessat(directory, known, F_OK, 0) && faccessat(directory, overlay_name, F_OK, 0)) return -errno;
+		err = open_disk(&overlay, root_mib > default_overlay_mib ? root_mib : default_overlay_mib);
+		if (err) return err;
+		int marker = openat(directory, known, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+		if (marker < 0) return -errno;
+		close(marker);
+		return open_projects(image);
 	}
 	int err = check_gpt(starter_fd);
 	if (err || !android) return err;
@@ -217,6 +254,7 @@ int harmosail_disk_for_path(const char *path)
 {
 	if (!strcmp(path, android_data.token)) return android_data.fd;
 	if (!strcmp(path, "harmosail-migration-source")) return migration_fd;
+	if (!strcmp(path, projects.token)) return projects.fd;
 	if (!strcmp(path, overlay.token)) return overlay.fd;
 	if (!strcmp(path, "harmosail-starter")) return starter_fd;
 	for (size_t i = 0; i < sizeof(disks)/sizeof(*disks); ++i)
@@ -226,6 +264,8 @@ int harmosail_disk_for_path(const char *path)
 
 void harmosail_disk_close(void)
 {
+	if (projects.fd >= 0) close(projects.fd);
+	projects.fd = -1;
 	if (android_data.fd >= 0) close(android_data.fd);
 	android_data.fd = -1;
 	if (migration_fd >= 0) close(migration_fd);

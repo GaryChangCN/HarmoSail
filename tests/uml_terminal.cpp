@@ -9,6 +9,12 @@ using namespace std::chrono_literals;
 
 int main(int argc, char** argv) {
     namespace uml = harmosail::uml;
+    for (double capacity : {0.0, 1024.0, 2048.0, 4096.0, 8192.0}) {
+        if (!uml::supportsRootMiB(capacity)) return 1;
+    }
+    for (double capacity : {-1.0, 2048.5, 3072.0, 8193.0}) {
+        if (uml::supportsRootMiB(capacity)) return 1;
+    }
     const bool withKernel = argc == 2;
     for (int round = 0; round < 2; ++round) {
         if (uml::running() || uml::send("uname\n")) return 1;

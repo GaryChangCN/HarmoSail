@@ -72,6 +72,12 @@ def main():
             info = next(e['info'] for e in events if e['kind']=='system_info')
             assert info['architecture'] and info['kernel'] and info['totalBytes'] >= info['usedBytes']
             assert info['memoryBytes'] >= info['memoryUsedBytes'] > 0 and info['cpus'] > 0
+            before = set(os.listdir(directory))
+            send('volume_probe', '0')
+            wait(lambda: seen('volume_probe'))
+            probe = next(e for e in events if e['kind'] == 'volume_probe')
+            assert probe['enabled'] == (os.stat(directory).st_dev == os.stat('/').st_dev)
+            assert probe['info']['totalBytes'] == info['totalBytes'] and set(os.listdir(directory)) == before
             reject_size('open', rows=25)  # A rejected open must leave the ID available.
             for ident, size in (('1', dict(rows=25, cols=44)), ('2', {})):
                 send('open', ident, **size)
