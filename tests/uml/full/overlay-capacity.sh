@@ -67,3 +67,25 @@ test "$(stat -c %s "$disk")" -eq $((4 << 30))
 test "$(stat -c %s "$disk")" -eq $((8 << 30))
 ! ./probe 3072
 echo 'Selected 4/8 GiB expansion retains data; smaller choices never shrink; invalid capacities rejected.'
+
+# No implicit replacement of lost media, even after a capacity change.
+mv "$disk" original
+if ./probe; then exit 1; fi
+test ! -e "$disk"
+mv original "$disk"
+project=harmosail-vm-test.erofs.projects
+touch "$project.new"
+./probe
+test -e "$project.on" && test ! -e "$project.new"
+test "$(stat -c %s "$project.ext4")" -eq $((2 << 30))
+e2fsck -pf "$project.ext4"
+resize2fs "$project.ext4"
+debugfs -w -R 'write marker probe' "$project.ext4"
+mv "$project.on" disabled
+./probe
+mv disabled "$project.on"
+./probe
+test "$(debugfs -R 'cat /probe' "$project.ext4" 2>/dev/null)" = retained
+mv "$project.ext4" detached
+if ./probe; then exit 1; fi
+test ! -e "$project.ext4"

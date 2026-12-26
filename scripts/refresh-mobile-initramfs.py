@@ -147,6 +147,7 @@ def refresh(artifact, root, repo):
     updates = {}
     for dest, source, mode in [
         ('init', 'kernel/uml/rootfs/init', 0o755),
+        ('sbin/grow-root', 'kernel/uml/rootfs/grow-root', 0o755),
         ('plasma/starter-login.sh', 'kernel/uml/rootfs/plasma/starter-login.sh', 0o755),
         ('harness/package.json', 'third_party/dsh/package.json', 0o644),
         ('harness/package-lock.json', 'third_party/dsh/package-lock.json', 0o644),
@@ -156,13 +157,14 @@ def refresh(artifact, root, repo):
         updates[dest] = (mode, (repo/source).read_bytes())
     # Also support SDKs assembled before the offline resize helper existed.
     with tempfile.TemporaryDirectory() as tmp:
-        helper = Path(tmp)/'resize-overlay'
-        subprocess.run(['musl-gcc', '-Os', '-s', '-static', str(repo/'kernel/uml/rootfs/resize-overlay.c'),
-                        '-o', str(helper)], check=True)
-        data = helper.read_bytes()
-        if data[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<HH', data, 16) != (2, 183):
-            raise ValueError('expected static ARM64 resize helper')
-        updates['sbin/resize-overlay'] = (0o755, data)
+        for name in ['resize-overlay', 'mount-projects']:
+            helper = Path(tmp)/name
+            subprocess.run(['musl-gcc', '-Os', '-s', '-static', str(repo/'kernel/uml/rootfs'/(name+'.c')),
+                            '-o', str(helper)], check=True)
+            data = helper.read_bytes()
+            if data[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<HH', data, 16) != (2, 183):
+                raise ValueError('expected static ARM64 disk helper')
+            updates['sbin/'+name] = (0o755, data)
     module = root/'usr/local/lib/harmosail/drm-backend.so'
     blob = module.read_bytes()
     if blob[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<HH', blob, 16) != (3, 183):

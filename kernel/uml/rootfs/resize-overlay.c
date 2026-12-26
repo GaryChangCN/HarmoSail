@@ -25,7 +25,7 @@ static int run(char *const argv[])
 
 static int resize_copy(char *disk, char *target)
 {
-    if (strcmp(target, "2048M") && strcmp(target, "4096M")) return -1;
+    if (strcmp(target, "2048M") && strcmp(target, "4096M") && strcmp(target, "8192M")) return -1;
     int status = run((char *[]){"/sbin/e2fsck", "-p", "-f", disk, NULL});
     if (status != 0 && status != 1) return -1;
     if (run((char *[]){"/sbin/resize2fs", disk, target, NULL})) return -1;
@@ -48,6 +48,7 @@ static int maintain(void)
     for (char *arg = strtok(cmdline, " \n"); arg; arg = strtok(NULL, " \n")) {
         if (!strcmp(arg, "harmosail.resize=2048")) target = "2048M";
         if (!strcmp(arg, "harmosail.resize=4096")) target = "4096M";
+        if (!strcmp(arg, "harmosail.resize=8192")) target = "8192M";
     }
     return target ? resize_copy("/dev/ubdb", target) : -1;
 }

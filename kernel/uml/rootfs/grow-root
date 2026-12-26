@@ -1,7 +1,7 @@
 #!/bin/sh
 # Check the existing ext4 geometry before touching the unmounted filesystem.
 set -u
-case "${1:-}" in ubdb|ubda1) device=/dev/"$1" ;; *) exit 1 ;; esac
+case "${1:-}" in ubdb|ubdc|ubda1) device=/dev/"$1" ;; *) exit 1 ;; esac
 read -r sectors <"/sys/class/block/$1/size" || exit 1
 geometry=$(/sbin/dumpe2fs -h "$device" 2>/dev/null) || exit 1
 blocks=
