@@ -7,6 +7,7 @@ work=$2
 mkdir -p "$work"
 cd "$work"
 "$root/scripts/build-uml-resize.sh" "$work"
+musl-gcc -Os -s -static "$root/kernel/uml/rootfs/resize-overlay.c" -o "$work/resize-overlay"
 archive=busybox-1.36.1.tar.bz2
 curl --fail --silent --show-error --location --retry 3 "https://busybox.net/downloads/$archive" -o "$archive"
 echo "b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314  $archive" | sha256sum -c -
@@ -53,6 +54,7 @@ file /sbin/resize2fs $work/resize2fs 755 0 0
 file /sbin/dumpe2fs $work/dumpe2fs 755 0 0
 file /sbin/e2fsck $work/e2fsck 755 0 0
 file /sbin/grow-root $root/kernel/uml/rootfs/grow-root 755 0 0
+file /sbin/resize-overlay $work/resize-overlay 755 0 0
 file /harmosail/e2fsprogs-NOTICE $work/e2fsprogs-1.47.3/NOTICE 644 0 0
 file /harmosail/enable-openrc $root/kernel/uml/rootfs/openrc/enable 755 0 0
 file /harmosail/inittab $root/kernel/uml/rootfs/openrc/inittab 644 0 0

@@ -9,7 +9,10 @@ python3 scripts/prepare-image.py
 cmake -S . -B .work/host -DCMAKE_BUILD_TYPE=Release
 cmake --build .work/host --parallel
 ctest --test-dir .work/host --output-on-failure
+node --experimental-transform-types --test tests/overlay-capacity.mjs
 ```
+
+在 Linux 上安装 e2fsprogs 后，CTest 会运行 `offline-overlay-resize`。测试使用临时稀疏盘，不需要挂载文件系统或连接手机。它检查反复调整后的文件读写、错误副本、过期请求、目录锁和中断清理。
 
 `host.yml` 检查运行时、磁盘导入、终端、鼠标和键盘逻辑。`aot-differential.yml` 在 ARM64 runner 对照原生结果、解释器、基本块和签名代码，检查访存、原子、页权限、故障及重试。云端通过不代表设备渲染、签名与输入已经通过。
 
@@ -23,7 +26,10 @@ ctest --test-dir .work/host --output-on-failure
 
 1. 安装签名 HAP，进入终端，执行 `uname -a`、`cat /etc/os-release`、`node --version`、`npm --version`、`dsh --version`。
 2. 用 `printf 'persistent\n' > ~/harmosail-check.txt; sync` 写入文件，正常关闭并重开，读回同一文件。
-3. 检查可写层默认容量及资源设置的扩容。扩容前后核对文件，容量只增不减。
+3. 用独立测试盘检查「性能与资源 → 存储」。新盘默认为 2 GiB。反复改选再点「撤销调整」，重开应用后应保持原容量。每轮保存测试文件的 SHA-256，正常关闭本地 Linux 后重新打开应用，用 `df -h /` 核对容量，校验文件并写入新文件。
+   - 扩到 8 GiB 应直接启动。预约缩至 2 GiB，检查备份和临时空间提示。重开后核对容量变化，分别试一次取消按钮和系统返回键。两次均应按 8 GiB 启动，再重开不应重复询问或缩容。
+   - 重新预约并在启动时确认。检查复制、校验和自动重启，确认最终容量为 2 GiB。再覆盖 4 GiB 档位。
+   - 检查目标容量过小、临时空间不足和复制或缩容时退出。替换前失败时原盘应可启动、样本校验值不变，重新打开后应清理临时副本且不自动重试。
 4. 切换终端和桌面后，检查同一个后台进程仍存在。结束应用后只承诺磁盘持久化，不要求恢复被终止的 shell。
 
 ## 终端与桌面

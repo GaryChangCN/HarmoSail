@@ -6,10 +6,13 @@
 #include "../../kernel/uml/full/virtio/display_memory.hpp"
 
 namespace harmosail::uml {
-void start(const std::string& filesDir, unsigned memoryMiB = 0, unsigned rootMiB = 0, const std::string& image = {}, bool spaceTest = false, unsigned requestedCpus = 0);
+void start(const std::string& filesDir, unsigned memoryMiB = 0, unsigned rootMiB = 0,
+           const std::string& image = {}, bool spaceTest = false, unsigned requestedCpus = 0,
+           unsigned shrinkFromMiB = 0);
 unsigned maxRamMiB();
 unsigned maxCpus();
 bool supportsRamMiB(double size);
+bool supportsRootMiB(double size);
 struct RamBacking { int64_t capacityBytes; int64_t allocatedBytes; };
 RamBacking ramBacking();
 struct Statistics { int64_t monotonicUs; int64_t cpuUs; int64_t scanoutUpdates; graphics::DisplayMemory graphicsMemory; graphics::GraphicsHolders virglHolders, venusHolders; };

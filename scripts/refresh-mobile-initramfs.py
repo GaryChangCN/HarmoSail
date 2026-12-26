@@ -6,6 +6,8 @@ import hashlib
 from pathlib import Path, PurePosixPath
 import stat
 import struct
+import subprocess
+import tempfile
 
 
 def digest(path):
@@ -152,6 +154,15 @@ def refresh(artifact, root, repo):
         *[(f'mobile/{name}', f'kernel/uml/rootfs/mobile/{name}', mode) for name, mode in
           [('start-desktop', 0o755), ('start-app', 0o755), ('install-mobile', 0o755), ('weston.ini', 0o644)]]]:
         updates[dest] = (mode, (repo/source).read_bytes())
+    # Also support SDKs assembled before the offline resize helper existed.
+    with tempfile.TemporaryDirectory() as tmp:
+        helper = Path(tmp)/'resize-overlay'
+        subprocess.run(['musl-gcc', '-Os', '-s', '-static', str(repo/'kernel/uml/rootfs/resize-overlay.c'),
+                        '-o', str(helper)], check=True)
+        data = helper.read_bytes()
+        if data[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<HH', data, 16) != (2, 183):
+            raise ValueError('expected static ARM64 resize helper')
+        updates['sbin/resize-overlay'] = (0o755, data)
     module = root/'usr/local/lib/harmosail/drm-backend.so'
     blob = module.read_bytes()
     if blob[:6] != b'\x7fELF\x02\x01' or struct.unpack_from('<HH', blob, 16) != (3, 183):

@@ -25,6 +25,7 @@ import { PiPWindow, KeyboardAvoidMode, LengthMetrics, window } from '@kit.ArkUI'
 import { cancelLinuxBackground } from '../runtime/LinuxBackground';
 import BuildProfile from 'BuildProfile';
 import { startSpaceNotice } from '../storage/StartSpace';
+import { capacityPlan, capacityRequest, overlaySizes } from '../storage/OverlayCapacity';
 import { GuestLocation } from '../components/GuestLocation';
 import { GuestPictureInPicture } from '../components/GuestPictureInPicture';
 import { GuestMicrophone } from '../components/GuestMicrophone';
@@ -42,13 +43,13 @@ function sendKey(palette: AppPalette) {
 }
 
 const memoryOptions = [0, 512, 1024, 1536, 2048];
-const diskOptions = [2048, 4096, 8192];
 
 let checkpoint: Promise<string> | undefined = undefined;
 PersistentStorage.persistProp<string>('umlBootDisk', '');
 PersistentStorage.persistProp<number>('umlBootMemory', 0);
 PersistentStorage.persistProp<number>('umlBootCpus', 0);
 PersistentStorage.persistProp<number>('umlRootCapacity', 0);
+PersistentStorage.persistProp<string>('umlOverlayRequest', '');
 PersistentStorage.persistProp<boolean>('desktopMouseMode', false);
 PersistentStorage.persistProp<string>('terminalShortcuts', defaultShortcuts);
 PersistentStorage.persistProp<number>('terminalKeySize', 1);
@@ -218,6 +219,12 @@ struct UmlBoot {
   @State spaceNotice: string = '';
   @StorageLink('umlBootMemory') nextMemory: number = 0;
   @StorageLink('umlRootCapacity') rootCapacity: number = 0;
+  @StorageLink('umlOverlayRequest') overlayRequest: string = '';
+  @State overlayMiB: number = 0;
+  @State pendingShrink: string = '';
+  @State shrinkFrom: number = 0;
+  @State resizeTarget: number = 0;
+  @State resizeNotice: string = '';
   @State memoryLimit: number = 0;
   @StorageLink('umlBootCpus') nextCpus: number = 0;
   @State cpuLimit: number = 0;
@@ -409,6 +416,11 @@ struct UmlBoot {
   private async prepareAndStart(): Promise<void> {
     try {
       this.starterError = '';
+      const dir = this.getUIContext().getHostContext()!.filesDir;
+      if (!guest.terminalRunning() && fileIo.accessSync(dir + '/.harmosail-offline-resize')) {
+        guest.terminalCleanResize(dir);
+        this.overlayRequest = '';
+      }
       if (this.mobileDesktop) {
         this.status = '正在准备 Debian';
         this.nextDisk = await prepareBundledDesktop(this.getUIContext().getHostContext()!, this.nextDisk);
@@ -420,8 +432,14 @@ struct UmlBoot {
     }
   }
 
-  private startNative(): void {
-    if (this.timer >= 0) return;
+  private overlaySize(dir: string, disk: string): number {
+    if (!disk.endsWith('.erofs')) return 0;
+    const path = dir + '/' + disk + '.state.ext4';
+    return fileIo.accessSync(path) ? fileIo.statSync(path).size / 1048576 : 0;
+  }
+
+  private startNative(confirmedShrink: string = ''): void {
+    if (!this.attached || this.timer >= 0 || this.pendingShrink) return;
     const context = this.getUIContext().getHostContext()!;
     try {
       this.spaceNotice = startSpaceNotice(context.filesDir, context.cacheDir, this.nextDisk);
@@ -435,17 +453,43 @@ struct UmlBoot {
     try {
       this.status = '正在启动';
       const memory = this.nextMemory || (this.mobileDesktop && isBundledDesktop(this.nextDisk) ? 1536 : 0);
+      this.overlayMiB = this.overlaySize(context.filesDir, this.nextDisk);
+      const plan = capacityPlan(this.nextDisk, this.overlayMiB, confirmedShrink || this.overlayRequest, this.rootCapacity);
+      this.resizeTarget = plan.target;
+      if (plan.shrinkFrom && !confirmedShrink) {
+        // Keep only the disk-bound request in memory. Closing the page must
+        // never turn a pending choice into permission to shrink on restart.
+        this.pendingShrink = this.overlayRequest;
+        this.overlayRequest = '';
+        this.status = '等待确认缩容';
+        return;
+      }
+      this.shrinkFrom = plan.shrinkFrom;
+      this.resizeNotice = '';
       this.desktopRequestSent = false;
-      guest.terminalStart(context.filesDir, memory, this.rootCapacity, this.nextDisk,
-        BuildProfile.DEBUG && AppStorage.get<boolean>('umlTestStartSpace') === true, this.nextCpus);
+      guest.terminalStart(context.filesDir, memory, plan.target, this.nextDisk,
+        BuildProfile.DEBUG && AppStorage.get<boolean>('umlTestStartSpace') === true, this.nextCpus, this.shrinkFrom);
+      this.overlayRequest = '';
       this.bootDisk = this.nextDisk;
       this.linuxSession = !this.nextDisk.endsWith('.android');
       this.active = true;
       this.timer = setInterval(() => this.refresh(), 90);
     } catch (error) {
+      if (this.shrinkFrom) {
+        this.overlayRequest = '';
+        this.resizeNotice = '未能启动缩容检查，原盘保持不变。';
+      }
       this.status = '启动失败';
       this.output = String(error);
     }
+  }
+
+  private resolveShrink(confirm: boolean): void {
+    const request = this.pendingShrink;
+    if (!request || !this.attached) return;
+    this.pendingShrink = '';
+    // Recheck available space, the selected image and its size before boot.
+    this.startNative(confirm ? request : '');
   }
 
   onPageShow(): void {
@@ -453,6 +497,10 @@ struct UmlBoot {
   }
 
   onBackPress(): boolean {
+    if (this.pendingShrink) {
+      this.resolveShrink(false);
+      return true;
+    }
     if (!this.mobileDesktop || !this.active || !this.shellVisible || this.showDisplay ||
         this.settings || this.terminalDrawer || this.terminalExited || this.sleeping || this.spacePaused) return false;
     const input = (this.sessions.active() ?? this.serialSession).input;
@@ -829,7 +877,38 @@ struct UmlBoot {
     this.lastSubmitted = this.submittedFrames;
   }
 
+  private restartForDisk(): void {
+    try {
+      const context = this.getUIContext().getHostContext()!;
+      context.getApplicationContext().restartApp({ bundleName: context.applicationInfo.name,
+        abilityName: 'EntryAbility' });
+    } catch (_) {
+      this.resizeNotice = '请退出并重新打开鸿舟，继续启动 Linux。';
+    }
+  }
+
   private refresh(): void {
+    if (this.shrinkFrom) {
+      // Drain diagnostics without feeding the maintenance console to the
+      // normal login detector or opening interactive sessions on the copy.
+      this.active = guest.terminalRunning();
+      guest.terminalRead();
+      if (this.active) return;
+      clearInterval(this.timer);
+      this.timer = -1;
+      const reason = guest.terminalEndReason();
+      // Wait for worker teardown before showing the result or restarting.
+      guest.terminalStop();
+      if (reason === 'restart') {
+        this.resizeNotice = '可写盘已调整至 ' + (this.resizeTarget / 1024) + ' GiB，正在重新打开鸿舟。';
+        this.restartForDisk();
+      } else {
+        this.resizeNotice = reason === 'resize-no-space' ?
+          '手机可用空间不足，无法完成副本。原盘保持不变。' :
+          '缩容未完成，原盘保持不变。请检查文件系统和剩余容量，清理后再试。';
+      }
+      return;
+    }
     if (!this.supportsDisplay) this.supportsDisplay = guest.terminalCanDisplay();
     const gnssPower = guest.terminalGnssPower();
     if (gnssPower !== this.gnssPower) this.gnssPower = gnssPower;
@@ -1057,6 +1136,7 @@ struct UmlBoot {
       const dir = this.getUIContext().getHostContext()!.filesDir;
       this.hostFreeBytes = statfs.getFreeSizeSync(dir);
       try { this.diskBytes = fileIo.statSync(dir + '/' + this.bootDisk).size; } catch (_) {}
+      try { this.overlayMiB = this.overlaySize(dir, this.bootDisk); } catch (_) { this.overlayMiB = 0; }
     }
     this.detailScroller.scrollTo({ xOffset: 0, yOffset: 0 });
   }
@@ -1152,6 +1232,54 @@ struct UmlBoot {
     }
   }
 
+  private plannedCapacity(): number {
+    return capacityPlan(this.bootDisk, this.overlayMiB, this.overlayRequest, this.rootCapacity).target;
+  }
+
+  private chooseCapacity(value: number): void {
+    const disk = this.bootDisk;
+    const current = this.overlayMiB;
+    const request = capacityRequest(disk, current, value);
+    if (value >= current) {
+      this.overlayRequest = request;
+      return;
+    }
+    if (!request || !this.active || this.shrinkFrom) return;
+    const used = this.linuxInfo?.usedBytes;
+    if (used !== undefined && used >= value * 1048576) {
+      this.getUIContext().showAlertDialog({ title: '已用空间过大',
+        message: '当前已用 ' + this.sizeLabel(used) + '，请先清理文件并刷新用量，再缩到 ' + (value / 1024) + ' GiB。',
+        confirm: { value: '知道了', action: () => {} } });
+      return;
+    }
+    let required = 0;
+    try {
+      const dir = this.getUIContext().getHostContext()!.filesDir;
+      this.hostFreeBytes = statfs.getFreeSizeSync(dir);
+      required = guest.terminalResizeRequiredBytes(dir, disk);
+    } catch (_) {
+      this.getUIContext().showAlertDialog({ title: '无法检查磁盘',
+        message: '请刷新用量后重试。容量设置保持不变。', confirm: { value: '知道了', action: () => {} } });
+      return;
+    }
+    const space = '按当前占用，手机需预留约 ' + this.sizeLabel(required) + '，现在可用 ' +
+      this.sizeLabel(this.hostFreeBytes) + '。';
+    if (this.hostFreeBytes < required) {
+      this.getUIContext().showAlertDialog({ title: '手机空间不足',
+        message: space + '请先释放空间再试。', confirm: { value: '知道了', action: () => {} } });
+      return;
+    }
+    this.getUIContext().showAlertDialog({
+      title: '计划将可写盘从 ' + (current / 1024) + ' 缩到 ' + (value / 1024) + ' GiB？',
+      message: '下次启动时会再次询问，确认后才会缩容。请先备份重要文件。\n\n' + space +
+        '缩容后释放的空间可供手机使用。未占用的部分原本就可用，因此实际释放量可能小于容量差。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '预约缩容', action: () => {
+        if (this.active && this.overlayMiB === current && this.bootDisk === disk) this.overlayRequest = request;
+      } }
+    });
+  }
+
   private sizeLabel(bytes: number | undefined): string {
     if (bytes === undefined) return '—';
     return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(2) + ' GiB' : (bytes / 1048576).toFixed(1) + ' MiB';
@@ -1237,11 +1365,25 @@ struct UmlBoot {
       this.menuText('系统镜像 · ' + this.sizeLabel(this.diskBytes))
       this.menuText('可写空间 · 已用 ' + this.sizeLabel(this.linuxInfo?.usedBytes) + ' / ' + this.sizeLabel(this.linuxInfo?.totalBytes))
       this.menuText('手机可用 · ' + this.sizeLabel(this.hostFreeBytes))
-      SettingsButtonGroup({ title: '容量 (GiB)', idPrefix: 'resource-disk-', labels: ['2', '4', '8'],
-        ids: diskOptions.map((value: number) => value.toString()), current: diskOptions.indexOf(this.rootCapacity || 2048),
-        firstEnabled: diskOptions.filter((value: number) => value * 1048576 < (this.linuxInfo?.totalBytes ?? 0)).length,
-        choose: (index: number) => { this.rootCapacity = diskOptions[index]; } })
-      this.menuText('资源选择在下次启动 Linux 时生效。可写空间只扩容，不缩小；实际手机占用随写入增加。')
+      if (this.bootDisk.endsWith('.erofs') && overlaySizes.includes(this.overlayMiB)) {
+        this.menuText('当前容量 · ' + (this.overlayMiB / 1024) + ' GiB')
+        SettingsButtonGroup({ title: '容量 (GiB)', idPrefix: 'resource-disk-',
+          labels: overlaySizes.map((value: number) => (value / 1024).toString()),
+          ids: overlaySizes.map((value: number) => value.toString()), current: overlaySizes.indexOf(this.plannedCapacity()),
+          choose: (index: number) => this.chooseCapacity(overlaySizes[index]) })
+        if (this.plannedCapacity() !== this.overlayMiB) {
+          Row({ space: 8 }) {
+            Text('下次启动 · ' + (this.plannedCapacity() / 1024) + ' GiB').fontSize(14)
+              .fontColor(this.palette.foreground).layoutWeight(1)
+            Button('撤销调整').id('resource-disk-cancel').sessionKey(this.palette)
+              .onClick(() => { this.overlayRequest = ''; })
+          }.width('100%')
+        }
+        this.menuText('可随时改选。请保存工作，正常关闭 Linux 后重新打开鸿舟。缩容需在启动时再次确认。')
+      } else {
+        this.menuText('容量调整适用于 2、4 或 8 GiB 的 Debian 可写盘。')
+      }
+      this.menuText('资源选择在下次启动 Linux 时生效。可写盘按实际写入占用手机空间，扩容不会立即占满所选容量。')
       Button('刷新用量').id('resource-refresh').sessionKey(this.palette).onClick(() => this.openMenuPage('performance'))
       Button(this.showStatistics ? '隐藏运行统计' : '显示运行统计').id('settings-statistics').sessionKey(this.palette)
         .onClick(() => { this.showStatistics = !this.showStatistics; this.lastSample = undefined;
@@ -1566,12 +1708,49 @@ struct UmlBoot {
     }.width('100%').height('100%').padding(this.mobileDesktop ? 0 : 12).backgroundColor(this.palette.background)
   }
 
+  @Builder
+  shrinkConfirmation() {
+    Scroll() {
+      Column({ space: 16 }) {
+        Text('现在缩小 Debian 可写盘吗？').id('resize-prompt')
+          .fontSize(21).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
+        Text((this.overlayMiB / 1024) + ' GiB → ' + (this.resizeTarget / 1024) + ' GiB')
+          .id('resize-capacity').fontSize(25).fontWeight(FontWeight.Medium).fontColor(this.palette.accent).width('100%')
+        this.menuText('只调整这块可写盘的容量上限，只读系统镜像不变。鸿舟会先复制现有数据，在副本上缩容。文件放不下或检查失败时，原盘会保留。')
+        this.menuText('检查通过后，副本会替换原盘。以后可以再扩容，但扩容不会把文件还原到之前的状态。请先备份重要文件，避免频繁调整。')
+        this.menuText('确认后请保持鸿舟在前台，完成后会自动重启。')
+        Button('取消缩容，按原容量启动').id('resize-cancel').sessionKey(this.palette)
+          .width('100%').defaultFocus(true).onClick(() => this.resolveShrink(false))
+        Button('确认缩容并启动').id('resize-confirm').sendKey(this.palette)
+          .width('100%').onClick(() => this.resolveShrink(true))
+      }.width('100%').constraintSize({ maxWidth: 480 }).padding(24)
+    }.width('100%').height('100%')
+  }
+
   build() {
     Stack() {
       Column().width('100%').height('100%').backgroundColor(this.palette.background)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
         .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
-      this.session()
+      if (this.pendingShrink) {
+        this.shrinkConfirmation()
+      } else if (this.shrinkFrom) {
+        Column({ space: 16 }) {
+          if (!this.resizeNotice) {
+            LoadingProgress().width(36).height(36).color(this.palette.accent)
+            Text('正在调整可写盘').fontSize(21).fontWeight(FontWeight.Medium).fontColor(this.palette.foreground)
+            Text((this.shrinkFrom / 1024) + ' GiB → ' + (this.resizeTarget / 1024) + ' GiB')
+              .fontSize(17).fontColor(this.palette.secondary)
+            Text('正在复制并检查文件系统。请保持鸿舟在前台，完成后会自动重启。')
+              .fontSize(14).fontColor(this.palette.muted).textAlign(TextAlign.Center)
+          } else {
+            Text(this.resizeNotice).id('resize-result').fontSize(17).fontColor(this.palette.foreground)
+            Button('重新打开鸿舟').id('resize-restart').sendKey(this.palette).onClick(() => this.restartForDisk())
+          }
+        }.padding(28).width('100%').justifyContent(FlexAlign.Center)
+      } else {
+        this.session()
+      }
     }.width('100%').height('100%')
       .onSizeChange((_old: SizeOptions, next: SizeOptions) => { this.menuWidth = Number(next.width); })
       .bindSheet($$this.terminalDrawer, this.terminalSessionsPanel(), {

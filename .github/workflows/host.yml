@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: node --experimental-transform-types --test tests/desktop-trackpad.mjs tests/desktop-keyboard.mjs tests/plasma-panel.mjs tests/terminal-line.mjs
+      - run: node --experimental-transform-types --test tests/desktop-trackpad.mjs tests/desktop-keyboard.mjs tests/plasma-panel.mjs tests/terminal-line.mjs tests/overlay-capacity.mjs
       - run: node --test tests/privacy-policy.mjs
       - run: python3 scripts/prepare-terminal-agent.py --check
       - run: python3 tests/terminal-sessions.py

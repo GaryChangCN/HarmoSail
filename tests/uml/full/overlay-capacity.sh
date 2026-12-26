@@ -44,7 +44,7 @@ truncate -s 256M "$disk"
 e2fsck -pf "$disk"
 resize2fs "$disk"
 echo retained > marker
-debugfs -w -R 'write marker /upgrade-marker' "$disk"
+debugfs -w -R 'write marker upgrade-marker' "$disk"
 ./probe
 test "$(stat -c %s "$disk")" -eq $((2 << 30))
 e2fsck -pf "$disk"
