@@ -457,11 +457,11 @@ struct UmlBoot {
   private manageLinux(): void {
     if (this.active) {
       this.getUIContext().showAlertDialog({
-        title: '关机后管理 Linux？',
-        message: this.sessions.ready ? '请先保存文件。关机会结束所有终端和桌面程序。鸿舟将同步磁盘并重新打开维护页。' :
-          'Linux 尚未就绪，无法正常关机。强制重启可能丢失未保存的修改。',
+        title: '关机并管理磁盘？',
+        message: this.sessions.ready ? '请先保存工作。关闭 Linux 会结束所有终端和桌面程序。鸿舟将同步磁盘并打开磁盘管理页。' :
+          'Linux 尚未就绪，无法正常关机。强制重启鸿舟可能丢失未保存的修改。',
         primaryButton: { value: '取消', action: () => {} },
-        secondaryButton: { value: '进入维护', action: () => {
+        secondaryButton: { value: this.sessions.ready ? '关机并管理磁盘' : '强制重启鸿舟', action: () => {
           this.settings = false;
           this.maintenanceNext = true;
           if (this.sessions.ready) this.sessions.powerOff();
@@ -1622,7 +1622,7 @@ struct UmlBoot {
           Text(this.active ? '等待登录提示' : '正在检查并准备启动盘').fontSize(14).fontColor(this.palette.muted)
         }
         if (this.active && isBundledDesktop(this.nextDisk) && this.nextDisk.endsWith('.erofs')) {
-          Button('管理 Linux').id('volume-boot-rescue').sessionKey(this.palette).onClick(() => this.manageLinux())
+          Button('管理磁盘').id('volume-boot-rescue').sessionKey(this.palette).onClick(() => this.manageLinux())
         }
       }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center).backgroundColor(this.palette.canvas)
     } else {
@@ -1699,7 +1699,7 @@ struct UmlBoot {
         })
         if (isBundledDesktop(this.nextDisk) && this.nextDisk.endsWith('.erofs') &&
           !this.active && (this.starterError || this.spaceNotice || this.status === '内核运行失败' || this.status === '启动失败' || this.bootDisk)) {
-          Button('管理 Linux').id('volume-rescue').sessionKey(this.palette).onClick(() => this.manageLinux())
+          Button('管理磁盘').id('volume-rescue').sessionKey(this.palette).onClick(() => this.manageLinux())
         }
         if (this.starterError) {
           Text(this.starterError).fontColor(this.palette.warning).padding(12)
@@ -1932,7 +1932,7 @@ struct UmlBoot {
       this.menuText('卸载鸿舟会删除恢复点。再次调整容量或导入备份前，请先清理恢复点。')
     }
     if (!this.managing) {
-      this.menuText('在维护模式下管理项目盘、导出或恢复备份。')
+      this.menuText('关闭 Linux 后可管理项目盘、导出或恢复备份。')
     } else if (this.volume.trial < 0) {
       Row({ space: 10 }) {
         Button('导出备份', { type: ButtonType.Normal }).id('volume-export').storageAction(this.palette, false).layoutWeight(1)
@@ -1964,7 +1964,7 @@ struct UmlBoot {
         }.width('100%')
       }
       if (!this.managing) {
-        Button('进入维护模式', { type: ButtonType.Normal }).id('volume-manage').storageAction(this.palette, true)
+        Button('关机并管理磁盘', { type: ButtonType.Normal }).id('volume-manage').storageAction(this.palette, true)
           .width('100%').onClick(() => this.manageLinux())
       } else if (!this.volumeBusy) {
         Button(this.volume.trial >= 0 ? '试启动并验证' : '启动 Linux', { type: ButtonType.Normal })
@@ -1981,9 +1981,9 @@ struct UmlBoot {
   maintenancePage() {
     Column() {
       Row() {
-        Text('Linux 管理').fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground)
+        Text('磁盘管理').fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground)
         Blank()
-        Text('维护模式').fontSize(13).fontColor(this.palette.muted)
+        Text('Linux 已关机').fontSize(13).fontColor(this.palette.muted)
       }.width('100%').padding({ left: 20, right: 20, top: 18, bottom: 16 })
       Divider().color(this.palette.border)
       Scroll() {

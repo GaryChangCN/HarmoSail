@@ -46,12 +46,21 @@ test('cancelling maintenance keeps the settings page and running Linux session',
     getUIContext: () => ({ showAlertDialog: options => { dialog = options; } })
   });
   boot.manageLinux();
+  assert.equal(dialog.secondaryButton.value, '关机并管理磁盘');
   dialog.primaryButton.action();
   assert.equal(boot.settings, true);
   assert.equal(boot.maintenanceNext, false);
   assert.equal(shutdowns, 0);
   assert.equal(boot.overlayRequest, capacityRequest(disk, 2048, 4096));
 
+  boot.sessions.ready = false;
+  boot.manageLinux();
+  assert.equal(dialog.secondaryButton.value, '强制重启鸿舟');
+  dialog.primaryButton.action();
+  assert.equal(boot.settings, true);
+  assert.equal(shutdowns, 0);
+
+  boot.sessions.ready = true;
   boot.manageLinux();
   dialog.secondaryButton.action();
   assert.equal(boot.settings, false);
