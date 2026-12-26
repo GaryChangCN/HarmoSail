@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
     struct stat before {
     }, after{};
     assert(!stat(disk.c_str(), &before));
-    assert(harmosail::resizeRequiredBytes(root, image) == uint64_t(before.st_blocks) * 512 + 1792 * MiB);
+    assert(harmosail::resizeRequiredBytes(root, image) == uint64_t(before.st_blocks) * 512 + 1792 * MiB + 4096);
     rejected([&] { harmosail::resizeRequiredBytes(root, "../bad.erofs"); });
     // An interrupted copy must be removed without touching the original.
     fs::create_directory(scratch);
@@ -159,13 +159,19 @@ int main(int argc, char** argv) {
         const auto start = status.find("\"slot\":\"") + 8;
         disk = status.substr(start, status.find('"', start) - start) + "/" + image + ".state.ext4";
     };
+    const auto shared = image + ".projects.ext4";
+    std::ofstream(shared) << "project";
+    action("attach");
+    const auto currentProject = [&] { return fs::path(disk).parent_path() / shared; };
     shrink(8192, 2048);
     retained(8192);
     select(action("begin"));
     retained(2048);
+    assert(fs::exists(currentProject()) && !fs::exists(shared));
     rejected([&] { action("discard"); });
     select(action("recover")); // interrupted trial
     retained(8192);
+    assert(fs::exists(shared));
     action("rollback");
     action("begin");
     select(action("confirm"));
@@ -188,7 +194,10 @@ int main(int argc, char** argv) {
         action("discard");
         assert(!fs::exists(original));
     }
-    const auto project = fs::path(disk).parent_path() / (image + ".projects.ext4");
+    const auto project = currentProject();
+    std::string content;
+    assert((std::ifstream(project) >> content) && content == "project");
+    fs::remove(project);
     assert(run({"mke2fs", "-q", "-F", "-t", "ext4", "-d", "seed", project.c_str(), "256M"}) == 0);
     action("attach");
     int archive = open("backup", O_RDWR | O_CREAT | O_EXCL, 0600);

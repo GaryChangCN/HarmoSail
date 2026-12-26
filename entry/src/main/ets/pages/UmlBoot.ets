@@ -31,6 +31,11 @@ import { GuestLocation } from '../components/GuestLocation';
 import { GuestPictureInPicture } from '../components/GuestPictureInPicture';
 import { GuestMicrophone } from '../components/GuestMicrophone';
 
+@Extend(Text)
+function storageDetail(palette: AppPalette) {
+  .fontSize(14).lineHeight(22).fontColor(palette.secondary).width('100%')
+}
+
 @Extend(Button)
 function sessionKey(palette: AppPalette) {
   .height(42).borderRadius(9).padding({ left: 8, right: 8 })
@@ -1843,10 +1848,10 @@ struct UmlBoot {
   @Builder
   linuxManagement() {
     this.sectionTitle('Debian 可写盘')
-    this.menuText('容量 ' + this.sizeLabel(this.volume.capacity) + '  ·  实际占用 ' + this.sizeLabel(this.volume.allocated))
-    this.menuText('手机可用 ' + this.sizeLabel(this.hostFreeBytes))
+    Text('容量 ' + this.sizeLabel(this.volume.capacity) + '  ·  实际占用 ' + this.sizeLabel(this.volume.allocated)).storageDetail(this.palette)
+    Text('手机可用 ' + this.sizeLabel(this.hostFreeBytes)).storageDetail(this.palette)
     if (!this.managing) {
-      this.menuText('Linux 已用 ' + this.sizeLabel(this.linuxInfo?.usedBytes) + '  ·  可用 ' + this.sizeLabel(this.linuxInfo?.freeBytes))
+      Text('Linux 已用 ' + this.sizeLabel(this.linuxInfo?.usedBytes) + '  ·  可用 ' + this.sizeLabel(this.linuxInfo?.freeBytes)).storageDetail(this.palette)
     }
     if (this.volume.previous < 0 && this.volume.trial < 0 && overlaySizes.includes(this.overlayMiB)) {
       SettingsButtonGroup({ title: '容量 (GiB)', idPrefix: 'resource-disk-',
@@ -1863,9 +1868,9 @@ struct UmlBoot {
       this.menuText('下次启动时确认，在副本上调整。稀疏盘按实际写入占用手机空间。')
     }
     this.sectionTitle('项目盘')
-    this.menuText(this.volume.projects ? this.sizeLabel(this.volume.projects) +
+    Text(this.volume.projects ? this.sizeLabel(this.volume.projects) +
       (this.volume.attached ? '  ·  已启用 /mnt/projects' : '  ·  已卸载，文件保留') :
-      (this.volume.attached ? '下次启动时创建 2 GiB 项目盘' : '独立存放项目文件，挂载到 /mnt/projects'))
+      (this.volume.attached ? '下次启动时创建 2 GiB 项目盘' : '独立存放项目文件，挂载到 /mnt/projects')).storageDetail(this.palette)
     if (this.managing && this.volume.trial < 0) {
       Button(this.volume.attached ? '卸载项目盘' : (this.volume.projects ? '挂载项目盘' : '创建并挂载'))
         .id('volume-projects').sessionKey(this.palette).width('100%')
@@ -1874,7 +1879,7 @@ struct UmlBoot {
     }
     this.sectionTitle('备份与恢复')
     if (this.volume.previous >= 0) {
-      this.menuText('已保留恢复点 · ' + this.sizeLabel(this.volume.previousCapacity) + '。再次调整或导入前需先清理。')
+      Text('已保留恢复点 · ' + this.sizeLabel(this.volume.previousCapacity) + '。再次调整或导入前需先清理。').storageDetail(this.palette)
       if (this.managing) {
         Row({ space: 10 }) {
           Button('回到恢复点').id('volume-rollback').sessionKey(this.palette).layoutWeight(1)
@@ -1911,7 +1916,7 @@ struct UmlBoot {
       Column({ space: 14 }) {
         Text('Linux 管理').fontSize(23).fontWeight(FontWeight.Bold).fontColor(this.palette.foreground).width('100%')
         this.linuxManagement()
-        if (this.storageNotice) { this.menuText(this.storageNotice) }
+        if (this.storageNotice) { Text(this.storageNotice).storageDetail(this.palette) }
         if (this.volumeBusy) {
           LoadingProgress().width(32).height(32).color(this.palette.accent)
         } else {
@@ -1958,7 +1963,7 @@ struct UmlBoot {
             LoadingProgress().width(36).height(36).color(this.palette.accent)
             this.menuText('正在验证 Linux 启动、容量和文件读写…')
           } else {
-            this.menuText(this.storageNotice)
+            Text(this.storageNotice).storageDetail(this.palette)
           }
           Button('重新打开并切回原盘').id('volume-recover').sessionKey(this.palette).onClick(() => this.restartForDisk())
         }.padding(28).width('100%')

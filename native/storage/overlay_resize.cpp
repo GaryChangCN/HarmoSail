@@ -34,7 +34,12 @@ std::string overlayName(const std::string& image) {
     return image + ".state.ext4";
 }
 
-uint64_t requiredBytes(const struct stat& st) { return uint64_t(st.st_blocks) * 512 + reserve; }
+uint64_t requiredBytes(int fd, const std::string& image, const struct stat& st) {
+    struct stat base {};
+    if (fstatat(fd, image.c_str(), &base, AT_SYMLINK_NOFOLLOW) || !S_ISREG(base.st_mode) || base.st_size <= 0)
+        throw std::runtime_error("Cannot read system image");
+    return uint64_t(st.st_blocks) * 512 + base.st_size + reserve;
+}
 
 [[noreturn]] void failure(const char* action) { throw std::system_error(errno, std::generic_category(), action); }
 
@@ -163,7 +168,7 @@ struct Generations {
     int root;
     std::string image, record;
     int active = 0, previous = -1, trial = -1;
-    bool testing = false;
+    bool testing = false, movingProjects = false;
 
     std::string folder(int slot) const {
         if (slot < 0 || slot > 2) throw std::runtime_error("Invalid volume slot");
@@ -193,13 +198,15 @@ struct Generations {
         unsigned char bytes[13]{};
         if (read(file.value, bytes, sizeof(bytes)) != 12 || memcmp(bytes, "HS01", 4) ||
             checksum(bytes) != readChecksum(bytes) || bytes[4] < '0' || bytes[4] > '2' || bytes[5] < '0' ||
-            bytes[5] > '3' || bytes[6] < '0' || bytes[6] > '3' || (bytes[7] != '0' && bytes[7] != '1'))
+            bytes[5] > '3' || bytes[6] < '0' || bytes[6] > '3' || (bytes[7] < '0' || bytes[7] > '3'))
             throw std::runtime_error("Unknown volume format");
         active = bytes[4] - '0';
         previous = bytes[5] - '1';
         trial = bytes[6] - '1';
-        testing = bytes[7] == '1';
-        if (previous == active || trial == active || (previous >= 0 && trial >= 0) || (testing && trial < 0))
+        testing = (bytes[7] - '0') & 1;
+        movingProjects = (bytes[7] - '0') & 2;
+        if (previous == active || trial == active || (previous >= 0 && trial >= 0) ||
+            ((testing || movingProjects) && trial < 0))
             throw std::runtime_error("Invalid volume index");
     }
     static uint32_t checksum(const unsigned char* bytes) { return crc32(0, bytes, 8); }
@@ -214,7 +221,7 @@ struct Generations {
         data[4] = '0' + active;
         data[5] = '1' + previous;
         data[6] = '1' + trial;
-        data[7] = '0' + testing;
+        data[7] = '0' + testing + 2 * movingProjects;
         const auto crc = checksum(data);
         memcpy(data + 8, &crc, sizeof(crc));
         Fd fd(openat(root, temp.c_str(), O_CREAT | O_TRUNC | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600));
@@ -233,10 +240,8 @@ struct Generations {
              {".state.ext4", ".projects.ext4", ".projects.on", ".projects.new", ".projects.known"}) {
             if (unlinkat(fd, (image + suffix).c_str(), 0) && errno != ENOENT) failure("release retired volume");
         }
-        if (slot) {
-            for (const auto* suffix : {"", ".known"}) {
-                if (unlinkat(fd, (image + suffix).c_str(), 0) && errno != ENOENT) failure("release retired image");
-            }
+        for (const auto* suffix : {"", ".known", ".fresh", ".sha256"}) {
+            if (unlinkat(fd, (image + suffix).c_str(), 0) && errno != ENOENT) failure("release retired image");
         }
         if (fsync(fd)) failure("flush retired slot");
     }
@@ -249,19 +254,29 @@ struct Generations {
         erase(slot);
         return slot;
     }
-    void share(int src, int dst, const std::string& name) const {
-        if (linkat(src, name.c_str(), dst, name.c_str(), 0)) failure("link volume");
-    }
-    void preserveProjects(int src, int dst, bool mount) const {
+    // The HarmonyOS sandbox disallows hard links. Journal the handoff of
+    // the sole project file before rename, so either side of a crash can
+    // be recovered without copying or overwriting a user volume.
+    void handoff(int from, int to) const {
+        if (!movingProjects) return;
         const auto data = image + ".projects.ext4";
-        if (exists(dst, data)) return;
-        if (exists(src, data))
-            share(src, dst, data);
-        else if (exists(src, image + ".projects.known") || exists(src, image + ".projects.on"))
+        const bool src = exists(from, data), dst = exists(to, data);
+        if (src == dst) throw std::runtime_error("Ambiguous project volume");
+        if (src && renameat(from, data.c_str(), to, data.c_str())) failure("move project volume");
+        if (fsync(to) || fsync(from)) failure("flush project move");
+    }
+    void preserveProjects(int src, int dst, bool mount) {
+        const auto data = image + ".projects.ext4";
+        if (exists(dst, data)) return; // A backup may supply its own data disk.
+        movingProjects = exists(src, data);
+        if (!movingProjects && (exists(src, image + ".projects.known") || exists(src, image + ".projects.on")))
             throw std::runtime_error("Missing project disk");
         if (mount) {
-            for (auto suffix : {".projects.on", ".projects.new"})
-                if (exists(src, image + suffix)) share(src, dst, image + suffix);
+            for (auto suffix : {".projects.on", ".projects.new"}) {
+                if (!exists(src, image + suffix)) continue;
+                Fd marker(openat(dst, (image + suffix).c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600));
+                if (fsync(marker.value)) failure("copy mount choice");
+            }
         }
     }
     void prepare(int slot) {
@@ -276,6 +291,10 @@ struct Generations {
     }
     void recover() {
         if (testing) {
+            Fd candidate(openSlot(trial)), original(openSlot(active));
+            if (trial) lockDirectory(candidate.value);
+            handoff(candidate.value, original.value);
+            movingProjects = false;
             previous = trial;
             trial = -1;
             testing = false;
@@ -331,6 +350,7 @@ std::string volumeAction(const std::string& filesDir, const std::string& image, 
         state.active = state.trial;
         state.trial = -1;
         state.testing = false;
+        state.movingProjects = false;
         state.save();
         return state.status();
     }
@@ -349,8 +369,10 @@ std::string volumeAction(const std::string& filesDir, const std::string& image, 
         Fd trial(state.openSlot(state.trial));
         if (!state.exists(trial.value, image) || !state.exists(trial.value, overlayName(image)))
             throw std::runtime_error("Incomplete generation");
+        if (state.trial) lockDirectory(trial.value);
         state.testing = true;
         state.save();
+        state.handoff(current.value, trial.value);
     } else if (state.testing || state.trial >= 0) {
         throw std::runtime_error("Another operation is pending");
     } else if (action == "rollback") {
@@ -413,7 +435,7 @@ uint64_t resizeRequiredBytes(const std::string& filesDir, const std::string& ima
     struct stat st {};
     if (fstatat(dir.value, overlayName(image).c_str(), &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode))
         throw std::runtime_error("Cannot read overlay allocation");
-    return requiredBytes(st);
+    return requiredBytes(dir.value, image, st);
 }
 
 void resizeOverlay(const std::string& filesDir, const std::string& image, unsigned fromMiB, unsigned targetMiB,
@@ -435,7 +457,7 @@ void resizeOverlay(const std::string& filesDir, const std::string& image, unsign
     if (fstat(source.value, &before) || !S_ISREG(before.st_mode) || before.st_size != MiB * fromMiB)
         throw std::runtime_error("Original disk size changed");
     const auto uuid = checkExt4(source.value, fromMiB, false);
-    checkSpace(dir.value, requiredBytes(before));
+    checkSpace(dir.value, requiredBytes(dir.value, image, before));
     const int slot = state.create();
     if (mkdirat(root.value, scratchName, 0700)) failure("create resize directory");
     Fd scratch(openat(root.value, scratchName, directoryFlags));
@@ -450,8 +472,7 @@ void resizeOverlay(const std::string& filesDir, const std::string& image, unsign
             throw std::runtime_error("Offline filesystem checks or resize failed");
         checkCancelled(cancelled);
         lockDirectory(scratch.value);
-        struct stat after {
-        }, held{}, named{};
+        struct stat after{}, held{}, named{};
         if (fstatat(dir.value, name.c_str(), &after, AT_SYMLINK_NOFOLLOW) || before.st_dev != after.st_dev ||
             before.st_ino != after.st_ino || before.st_size != after.st_size ||
             before.st_mtime != after.st_mtime || fstat(candidate.value, &held) ||
@@ -464,7 +485,20 @@ void resizeOverlay(const std::string& filesDir, const std::string& image, unsign
             failure("finalize resized filesystem");
         checkCancelled(cancelled);
         Fd dest(state.openSlot(slot));
-        state.share(dir.value, dest.value, image);
+        Fd lower(openat(dir.value, image.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
+        Fd duplicate(openat(dest.value, image.c_str(), O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC, 0600));
+        struct stat base {};
+        if (fstat(lower.value, &base) || !S_ISREG(base.st_mode) || base.st_size <= 0)
+            throw std::runtime_error("Missing Debian base");
+        copySparse(lower.value, duplicate.value, base.st_size, cancelled);
+        std::vector<unsigned char> left(MiB), right(MiB);
+        for (off_t pos = 0; pos < base.st_size; pos += MiB) {
+            checkCancelled(cancelled);
+            const auto n = std::min(MiB, base.st_size - pos);
+            if (pread(lower.value, left.data(), n, pos) != n ||
+                pread(duplicate.value, right.data(), n, pos) != n || memcmp(left.data(), right.data(), n))
+                throw std::runtime_error("Base copy verification failed");
+        }
         state.preserveProjects(dir.value, dest.value, true);
         if (renameat(scratch.value, candidateName, dest.value, name.c_str())) failure("stage resized disk");
         state.prepare(slot);

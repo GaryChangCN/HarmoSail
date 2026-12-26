@@ -166,7 +166,9 @@ def main():
                     probe.flush()
                     os.fsync(probe.fileno())
                     probe.seek(0)
-                    valid = probe.read() == marker and os.fstat(probe.fileno()).st_dev == os.stat('/').st_dev
+                    # OverlayFS may expose the upper device for a regular file.
+                    # Directories on the same overlay have the same st_dev.
+                    valid = probe.read() == marker and Path.home().stat().st_dev == os.stat('/').st_dev
                 emit('volume_probe', enabled=valid, info=system_info())
             except (OSError, ValueError):
                 emit('volume_probe', enabled=False)
