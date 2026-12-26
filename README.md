@@ -78,7 +78,7 @@ Open the authenticated launch URL printed by DSH. Keep its temporary token priva
 
 ### Upgrades and background operation
 
-Upgrading retains the writable disk. Development builds verify and update the bundled read-only system. Older disks missing desktop components can install them online without rebuilding user data. Existing installations can add the CLI tools after upgrading:
+An app upgrade reuses the installed Debian base and its writable disk as a pair. In **Settings → Linux management**, resize a copy, return to the previous system or mount a separate project disk at `/mnt/projects`. Export a backup outside the app before uninstalling or clearing app data. Backups contain private files and are unencrypted. Older disks missing desktop components can install them online without rebuilding user data. Existing installations can add the CLI tools after upgrading:
 
 ```sh
 sudo apt-get update && xargs -a /run/harmosail/cli-packages sudo apt-get install -y --no-install-recommends

@@ -8,7 +8,7 @@
 namespace harmosail::uml {
 void start(const std::string& filesDir, unsigned memoryMiB = 0, unsigned rootMiB = 0,
            const std::string& image = {}, bool spaceTest = false, unsigned requestedCpus = 0,
-           unsigned shrinkFromMiB = 0);
+           unsigned resizeFromMiB = 0);
 unsigned maxRamMiB();
 unsigned maxCpus();
 bool supportsRamMiB(double size);

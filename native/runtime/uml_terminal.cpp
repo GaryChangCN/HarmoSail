@@ -122,7 +122,7 @@ void log(const char* s, size_t n) {
 int stopping() { return terminal.stopping.load(); }
 
 void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::string image,
-          bool spaceTest, unsigned requestedCpus, unsigned shrinkFromMiB) {
+          bool spaceTest, unsigned requestedCpus, unsigned resizeFromMiB) {
     void* lib = nullptr;
     int ram = -1;
     try {
@@ -166,7 +166,7 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
             haveCarrierClock = pthread_getcpuclockid(pthread_self(), &carrierClock) == 0;
 #endif
             auto enableSpaceMonitor = reinterpret_cast<void (*)(int)>(dlsym(lib, "harmosail_space_monitor_enable"));
-            if (enableSpaceMonitor && !shrinkFromMiB) enableSpaceMonitor(spaceTest);
+            if (enableSpaceMonitor && !resizeFromMiB) enableSpaceMonitor(spaceTest);
             changeBackground = android ? nullptr : reinterpret_cast<decltype(changeBackground)>(dlsym(lib, "harmosail_guest_background"));
             if (changeBackground) changeBackground(hiddenDuringBoot);
             changeVisibility = android ? nullptr : reinterpret_cast<decltype(changeVisibility)>(dlsym(lib, "harmosail_session_visible"));
@@ -201,12 +201,12 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
         unsigned limit = maxRam ? maxRam() : (size == 256 ? 384 : size);
         ramLimit.store(limit);
         if (requestedMiB && requestedMiB <= limit) size = requestedMiB;
-        if (shrinkFromMiB) size = std::min(512U, limit);
+        if (resizeFromMiB) size = std::min(512U, limit);
         std::string memory = "mem=" + std::to_string(size) + "M";
         std::array<std::string, 9> cmd = {"linux", memory, "rdinit=/init", "console=tty0",
             "con0=fd:" + std::to_string(terminal.input.ends[0]) + ",fd:" + std::to_string(terminal.output.ends[1]),
             "con=null", "lpj=1000000", "earlyprintk", "ubd0=harmosail-data"};
-        if (shrinkFromMiB) cmd[2] = "rdinit=/sbin/resize-overlay";
+        if (resizeFromMiB) cmd[2] = "rdinit=/sbin/resize-overlay";
         auto maxCpus = reinterpret_cast<decltype(&harmosail_guest_max_cpus)>(dlsym(lib, "harmosail_guest_max_cpus"));
         unsigned available = maxCpus ? maxCpus() : 1;
         cpuLimit.store(available);
@@ -219,13 +219,13 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
             argv[argc++] = cpus.data();
         }
         char deferredDesktop[] = "harmosail_desktop=on-demand";
-        if (!shrinkFromMiB && !android && !image.empty() && notifyDesktop) argv[argc++] = deferredDesktop;
+        if (!resizeFromMiB && !android && !image.empty() && notifyDesktop) argv[argc++] = deferredDesktop;
         harmosail_host hooks{ram, log, stopping};
         auto endKind = reinterpret_cast<decltype(&harmosail_guest_end_kind)>(dlsym(lib, "harmosail_guest_end_kind"));
         int rc;
-        if (shrinkFromMiB) {
+        if (resizeFromMiB) {
             if (!runStarter || !endKind) throw std::runtime_error("Offline resize unavailable");
-            shrinkOverlay(filesDir, image, shrinkFromMiB, rootMiB,
+            resizeOverlay(filesDir, image, resizeFromMiB, rootMiB,
                 [&](const std::string& directory, unsigned target) {
                     std::string targetArg = "harmosail.resize=" + std::to_string(target);
                     argv[argc] = targetArg.data();
@@ -245,7 +245,7 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
         }
         // The maintenance callback already verified the restart before the
         // replacement was published. Do not query the stopped guest again.
-        const auto kind = shrinkFromMiB ? HARMOSAIL_END_RESTART :
+        const auto kind = resizeFromMiB ? HARMOSAIL_END_RESTART :
             (endKind ? endKind() : HARMOSAIL_END_UNKNOWN);
         if (kind == HARMOSAIL_END_RESTART && rc == 1) terminal.endReason.store("restart");
         else if (kind == HARMOSAIL_END_BOOTLOADER) terminal.endReason.store("bootloader");
@@ -254,7 +254,7 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
         else if (!rc && kind == HARMOSAIL_END_HALT) terminal.endReason.store("halt");
     } catch (const std::exception& ex) {
         const auto* system = dynamic_cast<const std::system_error*>(&ex);
-        terminal.endReason.store(!shrinkFromMiB ? "error" :
+        terminal.endReason.store(!resizeFromMiB ? "error" :
             (system && system->code().value() == ENOSPC ? "resize-no-space" : "resize-failed"));
         auto message = std::string("\nARM64 UML: ") + ex.what() + "\n";
         log(message.data(), message.size());
@@ -287,7 +287,7 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
         keyEvent = nullptr;
         contextClick = nullptr;
         mouseEvent = nullptr;
-        if (!shrinkFromMiB && microphoneEnable) microphoneEnable(false);
+        if (!resizeFromMiB && microphoneEnable) microphoneEnable(false);
         microphoneEnable = nullptr;
         captureAllowed = nullptr;
         sshForward = nullptr;
@@ -297,7 +297,7 @@ void boot(std::string filesDir, unsigned requestedMiB, unsigned rootMiB, std::st
     }
     // A maintenance boot is one-shot. Keep the guest mapped until process
     // exit: pthread may invoke its TLS destructors after boot() returns.
-    if (lib && !shrinkFromMiB) dlclose(lib);
+    if (lib && !resizeFromMiB) dlclose(lib);
     if (ram >= 0) close(ram);
     terminal.active.store(false);
 }
@@ -313,13 +313,13 @@ bool supportsRootMiB(double size) {
 }
 
 void start(const std::string& filesDir, unsigned memoryMiB, unsigned rootMiB, const std::string& image,
-           bool spaceTest, unsigned requestedCpus, unsigned shrinkFromMiB) {
+           bool spaceTest, unsigned requestedCpus, unsigned resizeFromMiB) {
     if (requestedCpus > 2) throw std::invalid_argument("Unsupported vCPU count");
     if (!supportsRamMiB(memoryMiB)) throw std::invalid_argument("Unsupported guest RAM size");
     if (!supportsRootMiB(rootMiB)) throw std::invalid_argument("Unsupported root disk capacity");
-    if (shrinkFromMiB && ((shrinkFromMiB != 4096 && shrinkFromMiB != 8192) ||
-        (rootMiB != 2048 && rootMiB != 4096) || rootMiB >= shrinkFromMiB))
-        throw std::invalid_argument("Invalid disk shrink request");
+    if (resizeFromMiB && ((resizeFromMiB != 2048 && resizeFromMiB != 4096 && resizeFromMiB != 8192) ||
+        (rootMiB != 2048 && rootMiB != 4096 && rootMiB != 8192) || rootMiB == resizeFromMiB))
+        throw std::invalid_argument("Invalid disk resize request");
     if (running()) return;
     stop();
     terminal.earlyLog.clear();
@@ -333,7 +333,7 @@ void start(const std::string& filesDir, unsigned memoryMiB, unsigned rootMiB, co
         terminal.endReason.store("stopped");
         terminal.active.store(true);
         terminal.thread = std::thread(boot, filesDir, memoryMiB, rootMiB, image, spaceTest,
-                                      shrinkFromMiB ? 1 : requestedCpus, shrinkFromMiB);
+                                      resizeFromMiB ? 1 : requestedCpus, resizeFromMiB);
     } catch (...) {
         terminal.active.store(false);
         terminal.input.closeBoth();

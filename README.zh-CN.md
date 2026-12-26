@@ -78,7 +78,7 @@ dsh web --no-open --host 10.0.2.15 --port 8080 \
 
 ### 升级与后台运行
 
-覆盖升级保留可写盘。开发版校验并更新随包只读系统。旧盘缺少桌面组件时可联网补装，不重建用户数据。老用户升级后可补齐命令行工具：
+覆盖升级沿用已安装的 Debian 系统镜像和可写盘。在「设置 → Linux 管理」中可调整副本容量、回到恢复点或挂载独立的 `/mnt/projects` 项目盘。卸载或清除应用数据前请先导出备份。备份含私人文件且未加密，请妥善保管。旧盘缺少桌面组件时可联网补装，不重建用户数据。老用户升级后可补齐命令行工具：
 
 ```sh
 sudo apt-get update && xargs -a /run/harmosail/cli-packages sudo apt-get install -y --no-install-recommends

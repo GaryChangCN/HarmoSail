@@ -25,7 +25,8 @@ static int run(std::initializer_list<const char*> args) {
         const char* argv[24]{};
         assert(args.size() < 24);
         size_t n = 0;
-        for (auto arg : args) argv[n++] = arg;
+        for (auto arg : args)
+            argv[n++] = arg;
         execvp(argv[0], const_cast<char* const*>(argv));
         _exit(127);
     }
@@ -35,7 +36,11 @@ static int run(std::initializer_list<const char*> args) {
 }
 
 static void rejected(const std::function<void()>& action) {
-    try { action(); } catch (const std::exception&) { return; }
+    try {
+        action();
+    } catch (const std::exception&) {
+        return;
+    }
     throw std::runtime_error("Unsafe resize accepted");
 }
 
@@ -47,10 +52,13 @@ int main(int argc, char** argv) {
     fs::current_path(root);
     struct Cleanup {
         fs::path original, temp;
-        ~Cleanup() { fs::current_path(original); fs::remove_all(temp); }
+        ~Cleanup() {
+            fs::current_path(original);
+            fs::remove_all(temp);
+        }
     } cleanup{old, root};
     const std::string image = "harmosail-vm-test.erofs";
-    const std::string disk = image + ".state.ext4";
+    std::string disk = image + ".state.ext4";
     const char* scratch = ".harmosail-offline-resize";
     const auto never = [] { return false; };
     const auto resize = [&](const std::string& directory, unsigned target) {
@@ -59,14 +67,12 @@ int main(int argc, char** argv) {
         assert(fs::is_regular_file(copy) && !fs::equivalent(copy, disk));
         if (argc == 2) return run({argv[1], copy.c_str(), size.c_str()}) == 0;
         return run({"e2fsck", "-fp", copy.c_str()}) == 0 &&
-            run({"resize2fs", copy.c_str(), (size + "M").c_str()}) == 0 &&
-            run({"e2fsck", "-fn", copy.c_str()}) == 0;
+               run({"resize2fs", copy.c_str(), (size + "M").c_str()}) == 0 &&
+               run({"e2fsck", "-fn", copy.c_str()}) == 0;
     };
     auto retained = [&](unsigned size) {
         assert(!fs::exists(scratch));
         assert(fs::file_size(disk) == size * MiB);
-        for (const auto& file : fs::directory_iterator("."))
-            if (file.path().extension() == ".ext4") assert(file.path().filename() == disk);
         // Check that the resized filesystem is still writable without
         // mounting anything or using privileges on the host.
         std::ofstream("probe") << size << '\n';
@@ -95,7 +101,16 @@ int main(int argc, char** argv) {
         retained(8192);
     };
     grow();
-    struct stat before{}, after{};
+    auto action = [&](const char* op, int fd = -1) { return harmosail::volumeAction(root, image, op, fd); };
+    fs::copy_file("seed/marker", image);
+    fs::resize_file(image, 4096);
+    std::ofstream(image, std::ios::in | std::ios::out).seekp(1024).write("\xe2\xe1\xf5\xe0", 4);
+    action("attach");
+    action("detach");
+    action("attach");
+    action("detach");
+    struct stat before {
+    }, after{};
     assert(!stat(disk.c_str(), &before));
     assert(harmosail::resizeRequiredBytes(root, image) == uint64_t(before.st_blocks) * 512 + 1792 * MiB);
     rejected([&] { harmosail::resizeRequiredBytes(root, "../bad.erofs"); });
@@ -105,44 +120,97 @@ int main(int argc, char** argv) {
     harmosail::discardInterruptedResize(root);
     assert(!fs::exists(scratch));
     auto shrink = [&](unsigned from, unsigned to) {
-        harmosail::shrinkOverlay(root, image, from, to, resize, never);
+        harmosail::resizeOverlay(root, image, from, to, resize, never);
     };
     rejected([&] { shrink(4096, 2048); }); // stale request
     rejected([&] { shrink(8192, 3072); });
-    rejected([&] { harmosail::shrinkOverlay(root, "../bad.erofs", 8192, 2048, resize, never); });
+    rejected([&] { harmosail::resizeOverlay(root, "../bad.erofs", 8192, 2048, resize, never); });
     int held = open(root, O_RDONLY | O_DIRECTORY);
     assert(held >= 0 && !flock(held, LOCK_EX));
     rejected([&] { shrink(8192, 2048); });
     close(held);
-    rejected([&] { harmosail::shrinkOverlay(root, image, 8192, 2048, resize, [] { return true; }); });
+    rejected([&] { harmosail::resizeOverlay(root, image, 8192, 2048, resize, [] { return true; }); });
     for (bool reported : {false, true}) {
         rejected([&] {
-            harmosail::shrinkOverlay(root, image, 8192, 2048, [&](const std::string& dir, unsigned) {
-                // Even a success signal must not publish a broken filesystem.
-                std::ofstream(dir + "/harmosail-alpine.ext4") << "incomplete";
-                return reported;
-            }, never);
+            harmosail::resizeOverlay(
+                root, image, 8192, 2048,
+                [&](const std::string& dir, unsigned) {
+                    // Even a success signal must not publish a broken filesystem.
+                    std::ofstream(dir + "/harmosail-alpine.ext4") << "incomplete";
+                    return reported;
+                },
+                never);
         });
     }
     rejected([&] {
-        harmosail::shrinkOverlay(root, image, 8192, 2048, [](const std::string& dir, unsigned) {
-            // A valid filesystem of the right size but with a different UUID.
-            const auto file = dir + "/harmosail-alpine.ext4";
-            fs::resize_file(file, 2048 * MiB);
-            return run({"mke2fs", "-q", "-t", "ext4", "-F", "-b", "4096", file.c_str()}) == 0;
-        }, never);
+        harmosail::resizeOverlay(
+            root, image, 8192, 2048,
+            [](const std::string& dir, unsigned) {
+                // A valid filesystem of the right size but with a different UUID.
+                const auto file = dir + "/harmosail-alpine.ext4";
+                fs::resize_file(file, 2048 * MiB);
+                return run({"mke2fs", "-q", "-t", "ext4", "-F", "-b", "4096", file.c_str()}) == 0;
+            },
+            never);
     });
     assert(!stat(disk.c_str(), &after) && before.st_ino == after.st_ino);
     retained(8192);
-    for (unsigned cycle = 0; cycle < 2; ++cycle) {
-        shrink(8192, 4096);
-        retained(4096);
-        shrink(4096, 2048);
-        retained(2048);
-        grow();
-    }
+    auto select = [&](const std::string& status) {
+        const auto start = status.find("\"slot\":\"") + 8;
+        disk = status.substr(start, status.find('"', start) - start) + "/" + image + ".state.ext4";
+    };
     shrink(8192, 2048);
+    retained(8192);
+    select(action("begin"));
     retained(2048);
-    grow();
-    std::puts("PASS: cold shrink, grow, cancellation, stale size, locking, interruption and preserved file");
+    rejected([&] { action("discard"); });
+    select(action("recover")); // interrupted trial
+    retained(8192);
+    action("rollback");
+    action("begin");
+    select(action("confirm"));
+    retained(2048);
+    rejected([&] { shrink(2048, 8192); });
+    action("rollback");
+    action("begin");
+    select(action("confirm"));
+    retained(8192);
+    action("discard");
+    for (unsigned target : {4096, 2048, 8192, 2048}) {
+        auto original = disk;
+        auto from = fs::file_size(disk) / MiB;
+        shrink(from, target);
+        retained(from);
+        action("begin");
+        select(action("confirm"));
+        assert(!fs::equivalent(disk, original));
+        retained(target);
+        action("discard");
+        assert(!fs::exists(original));
+    }
+    const auto project = fs::path(disk).parent_path() / (image + ".projects.ext4");
+    assert(run({"mke2fs", "-q", "-F", "-t", "ext4", "-d", "seed", project.c_str(), "256M"}) == 0);
+    action("attach");
+    int archive = open("backup", O_RDWR | O_CREAT | O_EXCL, 0600);
+    assert(archive >= 0);
+    action("export", archive);
+    auto length = lseek(archive, 0, SEEK_END);
+    assert(length > 0 && lseek(archive, 0, SEEK_SET) == 0);
+    action("import", archive);
+    action("begin");
+    auto restored = action("confirm");
+    select(restored);
+    retained(2048);
+    assert(restored.find("\"attached\":false") != std::string::npos);
+    assert(!fs::equivalent(project, fs::path(disk).parent_path() / (image + ".projects.ext4")));
+    action("discard");
+    assert(ftruncate(archive, length - 4) == 0 && lseek(archive, 0, SEEK_SET) == 0);
+    rejected([&] { action("import", archive); });
+    close(archive);
+    select(action("recover"));
+    retained(2048);
+    std::ofstream(image + ".volumes") << "corrupt";
+    rejected([&] { action("recover"); });
+    retained(2048);
+    std::puts("PASS: staged resize, interruption, backup, recovery and rollback");
 }

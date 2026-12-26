@@ -11,6 +11,8 @@ using ResizeBoot = std::function<bool(const std::string& scratch, unsigned targe
 using ResizeCancel = std::function<bool()>;
 void discardInterruptedResize(const std::string& filesDir);
 uint64_t resizeRequiredBytes(const std::string& filesDir, const std::string& image);
-void shrinkOverlay(const std::string& filesDir, const std::string& image, unsigned fromMiB,
-                   unsigned targetMiB, const ResizeBoot& boot, const ResizeCancel& cancelled);
-}
+std::string volumeAction(const std::string& filesDir, const std::string& image, const std::string& action,
+                         int file = -1);
+void resizeOverlay(const std::string& filesDir, const std::string& image, unsigned fromMiB, unsigned targetMiB,
+                   const ResizeBoot& boot, const ResizeCancel& cancelled);
+} // namespace harmosail

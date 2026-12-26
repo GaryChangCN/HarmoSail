@@ -29,9 +29,13 @@ display input controls. This lightweight shell does not include Plasma widgets.
 
 ## Existing installations
 
-App updates retain the current Debian writable disk. Before starting Linux, the
-app verifies and atomically replaces an outdated bundled read-only system image
-while keeping the writable overlay untouched. The release menu does not
+App updates reuse the installed Debian base and writable overlay together.
+Open **Linux management** to schedule a resize or enter maintenance after saving work.
+A trial boot checks the copied filesystem before the previous system becomes a recovery point.
+The optional project disk at `/mnt/projects` survives a resize rollback.
+An external `.hsbackup` includes the current system and any project disk, even when detached.
+Store it securely and restore only trusted backups. The file is unencrypted.
+The release menu does not
 expose Alpine, historical Plasma images or imported test disk selection. Existing
 experimental systems are not automatically deleted on other users' devices.
 Fresh images preinstall the desktop and its applications; no APT operation is
@@ -97,13 +101,14 @@ Plasma screenshots and measurements do not validate the replacement desktop.
 设置首页的「App 设置」分组下，直接进入「外观设置」选择模式与配色。「系统」包含 Linux 版本、预装软件、
 网络、性能与资源。CPU、内存和可写空间在下次启动 Linux 时生效。
 
-在「性能与资源 → 存储」查看当前可写盘容量和手机可用空间。Debian 可写盘支持 2、4、8 GiB。反复选择只保留最后确认的目标，点「撤销调整」或选回当前容量可以取消。扩容会提高可写上限，手机实际占用随写入增加。
+在「设置 → Linux 管理」查看可写盘容量、实际占用和手机剩余空间。升级鸿舟沿用原系统和可写盘。调整 CPU 或内存不会改变磁盘。Linux 无法启动时，可从启动画面进入管理页。
 
-缩容前请将重要文件备份到应用外。选择较小的容量后，查看临时副本所需的手机空间，点「预约缩容」。保存任务，正常关闭鸿舟本地 Linux，再重新打开应用。
+选择 2、4、8 GiB 后点「预约调整」。保存工作，进入维护模式，选择「启动 Linux」后再次确认。取消或按系统返回键保留原容量。鸿舟在副本上调整并试启动，检查终端、容量与读写后保留原系统作为恢复点。可在维护页回到恢复点。清理恢复点会永久删除它独有的文件，再次调整或导入前请先确认。
 
-启动时核对原容量和目标容量。点「取消缩容，按原容量启动」或按系统返回键会撤销预约，直接使用原盘。只有点「确认缩容并启动」才会复制可写盘并在副本上缩容。请保持鸿舟在前台。检查通过后应用会替换旧盘并重启。若文件放不下或检查失败，原盘会保留。
+在维护页可创建并挂载一块独立的 2 GiB 项目盘。挂载前确保 `/mnt/projects` 为空。启动后用 `findmnt /mnt/projects` 查验。目录非空导致启动受阻时，请进入维护页卸载项目盘，再启动并整理目录。卸载仅取消挂载。调整容量后回退系统，项目盘上的新文件仍会保留。
 
-释放的实际空间可供手机使用，大小取决于原盘占用。以后可以再扩容，但扩容不会还原以前的文件。每次缩容都需要复制和检查数据，建议按需调整，避免频繁操作。
+「导出备份」保存当前 Debian 系统、可写盘和已创建的项目盘，不含其他恢复点、运行进程或未保存的编辑内容。备份未加密，可能含密钥和密码。请保存到应用外的可信位置。恢复时只选择可信的 `.hsbackup`，验证通过后可重新挂载项目盘。卸载或清除应用数据会删除本地磁盘和恢复点。
+
 发行菜单不再提供测试启动盘切换，也不会自动删除其他用户的旧磁盘。
 
 Harness 只预装官方 CLI，由用户在终端启动，通过手机浏览器访问；不嵌入 WebView。
