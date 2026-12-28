@@ -10,12 +10,12 @@
 
 **[前往华为应用市场下载](https://appgallery.huawei.com/app/detail?id=cn.garychang.harmonsail)** — 应用市场内名称为「鸿舟」，项目对外名称为 HarmoSail / 鸿舟。
 
-**0.1.2** 新增可自定义的终端快捷键和虚拟键盘，支持精简、完整及自动布局。收起键盘后可选字、滑动翻页或回到光标。各终端会话会随窗口和键盘变化调整行列数。
+**0.1.3** 修复了调整磁盘容量后可能无法启动的问题。进入「Linux 管理」可调整 Debian 可写盘容量、挂载独立项目盘或导出完整备份。覆盖升级保留原有 Debian 环境。
 
 - 首次使用或政策更新后阅读离线隐私政策，成功保存同意后才进入应用；可在「设置 → 关于鸿舟 → 隐私政策」查看政策或撤回同意并退出。
 - 定位与麦克风需由用户主动开启并获得系统授权，拒绝不影响普通终端和桌面使用。
 
-[完整 0.1.2 更新记录](CHANGELOG.md) · [隐私政策](https://harmosail.garychang.cn/zh/privacy.html)
+[完整 0.1.3 更新记录](CHANGELOG.md) · [隐私政策](https://harmosail.garychang.cn/zh/privacy.html)
 
 ## Pura X Max 真机画面
 

@@ -59,10 +59,8 @@ FEATURES = [('Debian, ready to use',
   '「App 设置 → 外观设置」提供跟随系统、浅色和深色模式，以及绿、蓝、紫、石墨配色，默认蓝色。重开应用后保留选择。'),
  ('Your tools and files stay with you',
   '工具与文件保留在磁盘上',
-  'Fresh images include curl, Git, SSH, Python and common shell tools. The writable disk starts at 2 GiB and '
-  'can grow to 4 or 8 GiB. Updates retain the writable data while validating the bundled read-only system '
-  'image.',
-  '新镜像预装 curl、Git、SSH、Python 等常用工具。可写盘默认 2 GiB，可扩展为 4 或 8 GiB。升级保留可写数据，并校验随包只读系统。'),
+  'Resize the writable disk between 2, 4 and 8 GiB. Keep projects on a separate disk at /mnt/projects and export a full backup before making changes. Updates keep your installed Debian system.',
+  '可写盘支持在 2、4、8 GiB 间调整。可将项目保存在独立的 /mnt/projects 盘上，操作前可导出完整备份。覆盖升级保留原有 Debian 系统。'),
  ('Use the phone browser',
   '使用手机浏览器',
   'Run a local web service in Debian and reach forwarded port 8080 at 127.0.0.1 on the phone. Start the '
@@ -103,7 +101,12 @@ ROADMAP = [('Application startup performance',
   'shipping features. Android work remains deferred while Linux is developed.',
   '改善宿主键盘、GPU、音频和应用兼容性。用户态 JIT、Wine／Proton 尚非可用发行功能；当前聚焦 Linux，Android 暂缓。')]
 
-CHANGES = [('2026-12-26',
+CHANGES = [('2026-12-28',
+  '0.1.3 · Linux disk management and backups',
+  '0.1.3 · Linux 磁盘管理与备份',
+  'Fix a startup failure after changing disk capacity. Resize a copy of the writable disk and keep the original as a recovery point. Mount a separate 2 GiB project disk and export or restore a full backup.',
+  '修复调整容量后可能无法启动的问题。在副本上调整可写盘容量，保留原盘作为恢复点。支持挂载独立的 2 GiB 项目盘、导出和恢复完整备份。', ''),
+ ('2026-12-26',
   '0.1.2 · Terminal shortcuts and reading mode',
   '0.1.2 · 终端快捷键与阅读模式',
   'Customize shortcut keys and choose a compact, full or automatic keyboard layout. Hide the keyboard to select text or page through output. Each session adapts to the available terminal size.',

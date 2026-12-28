@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — 2026-12-28
+
+- Fix a startup failure after selecting a larger Debian writable disk. Upgrades keep the installed system and use the actual disk size, ignoring stale capacity settings.
+- In Linux Management, resize the writable disk between 2, 4 and 8 GiB. HarmoSail adjusts a copy, checks it during a trial boot and keeps the original as a recovery point.
+- Mount an optional 2 GiB project disk at `/mnt/projects`. Rolling back a resize keeps the latest files on this disk.
+- Export and restore a full Debian backup, including the project disk. Backups are unencrypted. Store them securely outside the app and remount the project disk after restoring.
+
 ## 0.1.2 — 2026-12-26
 
 - Customize terminal shortcuts in Settings. Drag keys to reorder them, choose a key size and add the keyboard switch to alternate between the system input method and the built-in keyboard. Preferences are saved locally.
