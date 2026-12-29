@@ -79,9 +79,9 @@ async function prepare(context: common.Context, selected: string, explicit: bool
       throw new Error('Debian 镜像校验失败，原系统保持不变');
     if (fileIo.accessSync(final) || fileIo.accessSync(final + '.state.ext4') ||
       fileIo.accessSync(final + '.volumes')) throw new Error('发现已有磁盘，已停止初始化。');
-    if (diskName.endsWith('.erofs')) thisWriteStamp(final + '.fresh', '1');
+    if (diskName.endsWith('.erofs')) await writeStamp(final + '.fresh', '1');
     await fileIo.rename(temporary, final);
-    if (manifest.sha256) thisWriteStamp(stamp, manifest.sha256);
+    if (manifest.sha256) await writeStamp(stamp, manifest.sha256);
     AppStorage.set<string>('desktopPreparation', '首次展开 ' + ((Date.now() - started) / 1000).toFixed(1) +
       ' 秒，稀疏磁盘初始占用 ' + Math.ceil(allocated / 1048576) + ' MiB，逻辑容量 ' +
       (manifest.size / 1073741824).toFixed(1) + ' GiB');
@@ -94,9 +94,14 @@ async function prepare(context: common.Context, selected: string, explicit: bool
   return diskName;
 }
 
-function thisWriteStamp(path: string, digest: string): void {
-  const file = fileIo.openSync(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC | fileIo.OpenMode.WRITE_ONLY);
-  try { fileIo.writeSync(file.fd, digest + '\n'); fileIo.fsyncSync(file.fd); } finally { fileIo.closeSync(file); }
+async function writeStamp(path: string, digest: string): Promise<void> {
+  const file = await fileIo.open(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC | fileIo.OpenMode.WRITE_ONLY);
+  try {
+    await fileIo.write(file.fd, digest + '\n');
+    await fileIo.fsync(file.fd);
+  } finally {
+    await fileIo.close(file);
+  }
 }
 
 export async function prepareBundledDesktop(context: common.Context, selected: string, explicit: boolean = false): Promise<string> {
